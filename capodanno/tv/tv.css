@@ -1,5 +1,6 @@
 /* Palco 1920x1080 scalato in blocco: qui dentro i pixel sono sempre quelli del palco. */
 html,body{overflow:hidden;background:#05071a}
+body{position:fixed;inset:0;margin:0;overflow:clip}
 #palco{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#141a3c;user-select:none;-webkit-user-select:none}
 #palco.nascondi-cursore,#palco.nascondi-cursore *{cursor:none}
 .strato,.fondale,.scenografia{position:absolute;inset:0;width:1920px;height:1080px}
