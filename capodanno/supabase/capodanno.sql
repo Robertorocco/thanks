@@ -1,0 +1,944 @@
+-- Gioco di Capodanno: server di gioco (Supabase, Postgres 17; va bene anche il 16).
+-- Script ripetibile: si puo' rilanciare in qualsiasi momento senza perdere avatar, cuori e shot.
+--
+-- Codice festa e chiave host NON stanno in questo file (il repo e' pubblico). Alla prima esecuzione sono casuali.
+-- Per impostarli, dal SQL editor (la chiave host si salva solo come sha256):
+--   update capodanno.config set
+--     codice = 'IL-CODICE-DEL-QR',
+--     chiave_hash = encode(sha256(convert_to('la-chiave-host', 'UTF8')), 'hex');
+-- Eventuali errori imprevisti finiscono in capodanno.errori (ai telefoni non arriva mai un errore SQL).
+--
+-- Come funziona: una riga di stato (capodanno.tavolo). Chi modifica prende SEMPRE per primo il lock di quella riga
+-- (funzione apri), poi tocca i giocatori: cosi' niente deadlock e niente doppi avanzamenti. Le letture non bloccano nulla.
+-- Dopo l'attesa del lock l'ora si rilegge con clock_timestamp(): now() sarebbe ferma all'inizio della transazione.
+
+create schema if not exists capodanno;
+revoke all on schema capodanno from public;
+
+-- ---------------------------------------------------------------- tabelle
+
+create table if not exists capodanno.config (
+  id int primary key default 1 check (id = 1),
+  codice text not null,
+  chiave_hash text not null,
+  durate jsonb not null default '{}'
+);
+
+create table if not exists capodanno.avatar (
+  id uuid primary key default gen_random_uuid(),
+  nick text not null,
+  sesso text not null check (sesso in ('m', 'f')),
+  normale text not null,
+  triste text not null,
+  felice text not null,
+  foto_ver int not null default 1,
+  segreto uuid not null default gen_random_uuid(),
+  nascosto boolean not null default false,
+  cancellato boolean not null default false,  -- cancellato a partita in corso: sparisce davvero al ritorno in lobby
+  creato timestamptz not null default now()
+);
+create unique index if not exists avatar_nick on capodanno.avatar (lower(nick)) where not cancellato;
+
+create table if not exists capodanno.giocatore (  -- una riga per avatar; cuori e shot restano anche a chi esce e rientra
+  id uuid primary key references capodanno.avatar (id) on delete cascade,
+  dentro boolean not null default false,          -- e' in lobby
+  token uuid unique,
+  token_usato boolean not null default false,
+  entrato bigint not null default 0,              -- ora dell'ultimo `entra`
+  ordine bigint not null default 0,
+  visto bigint not null default 0,
+  online boolean not null default false,
+  cuori int not null default 3 check (cuori between 0 and 3),
+  shot int not null default 0 check (shot >= 0)
+) with (fillfactor = 50);
+create sequence if not exists capodanno.ordine;
+
+create table if not exists capodanno.tavolo (
+  id int primary key default 1 check (id = 1),
+  ver bigint not null default 1,
+  fase text not null default 'lobby',
+  fase_inizio bigint not null default 0,
+  fase_fine bigint,                               -- quella che vedono i client
+  scadenza bigint,                                -- quando il server deve agire davvero
+  pausa boolean not null default false,
+  pausa_da bigint,
+  bloccata boolean not null default false,
+  perde text not null default 'tutti' check (perde in ('tutti', 'primo')),
+  secondi_turno int not null default 5 check (secondi_turno between 3 and 15),
+  n int not null default 0,
+  partita jsonb,                                  -- come la vista, piu' la chiave privata "_" (segnale, spari, sonno...)
+  scelte jsonb not null default '{}'
+) with (fillfactor = 50);
+
+create table if not exists capodanno.errori (
+  id bigint generated always as identity primary key,
+  quando timestamptz not null default clock_timestamp(),
+  dove text, cosa text
+);
+
+insert into capodanno.config (id, codice, chiave_hash)
+  values (1, upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),
+          encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')), 'hex'))
+  on conflict (id) do nothing;
+insert into capodanno.tavolo (id) values (1) on conflict (id) do nothing;
+
+-- Durate in ms. Rilanciando lo script si aggiungono solo le chiavi mancanti.
+update capodanno.config set durate = '{
+  "raduno": 5000, "secondo": 1000, "tolleranza": 700, "esito": 3500, "esito_morti": 5000,
+  "passi": 8000, "segnale_min": 2000, "segnale_max": 7000, "reazione": 8000, "attesa_altro": 1200, "indietro": 1500,
+  "duello_esito": 5000, "vincitore": 6000, "premio": 20000, "scena": 6500, "scena_nessuno": 3000,
+  "offline": 8000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
+
+alter table capodanno.config enable row level security;
+alter table capodanno.avatar enable row level security;
+alter table capodanno.giocatore enable row level security;
+alter table capodanno.tavolo enable row level security;
+alter table capodanno.errori enable row level security;
+
+-- ---------------------------------------------------------------- attrezzi
+
+create or replace function capodanno.adesso() returns bigint language sql volatile set search_path = '' as
+$$ select (extract(epoch from clock_timestamp()) * 1000)::bigint $$;
+
+create or replace function capodanno.dur(p text) returns bigint language sql volatile set search_path = '' as
+$$ select (durate ->> p)::bigint from capodanno.config where id = 1 $$;
+
+create or replace function capodanno.errore(p_codice text, p_messaggio text) returns jsonb language sql immutable set search_path = '' as
+$$ select jsonb_build_object('ok', false, 'errore', p_codice, 'messaggio', p_messaggio) $$;
+
+-- Rete di sicurezza: l'errore imprevisto si annota e al telefono arriva una risposta normale.
+create or replace function capodanno.guasto(p_dove text, p_cosa text) returns jsonb language plpgsql volatile set search_path = '' as $$
+begin
+  if (select count(*) from capodanno.errori) < 1000 then
+    insert into capodanno.errori (dove, cosa) values (p_dove, left(p_cosa, 2000));
+  end if;
+  return capodanno.errore('dati', 'Qualcosa è andato storto, riprova');
+end $$;
+
+create or replace function capodanno.in_uuid(p text) returns uuid language sql immutable set search_path = '' as
+$$ select case when p ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' then p::uuid end $$;
+
+create or replace function capodanno.in_intero(p text) returns int language sql immutable set search_path = '' as
+$$ select case when p ~ '^-?[0-9]{1,9}(\.0{1,9})?$' then p::numeric::int end $$;
+
+create or replace function capodanno.lista(p jsonb) returns text[] language sql immutable set search_path = '' as
+$$ select coalesce((select array_agg(e.v order by e.o)
+     from jsonb_array_elements_text(case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end) with ordinality e(v, o)), '{}') $$;
+
+create or replace function capodanno.festa_ok(p text) returns boolean language sql volatile set search_path = '' as
+$$ select coalesce((select upper(btrim(p)) = upper(codice) from capodanno.config where id = 1), false) $$;
+
+create or replace function capodanno.chi(p_token text) returns uuid language sql volatile set search_path = '' as
+$$ select id from capodanno.giocatore where token = capodanno.in_uuid(p_token) and dentro $$;
+
+create or replace function capodanno.foto_ok(p text) returns boolean language sql immutable set search_path = '' as
+$$ select coalesce(length(p) <= 200000 and starts_with(p, 'data:image/jpeg;base64,') and substr(p, 24) ~ '^[A-Za-z0-9+/]+={0,2}$', false) $$;
+
+-- Nome ripulito, o null se non va bene. Via caratteri di controllo, invisibili e che invertono il testo.
+create or replace function capodanno.nick_pulito(p text) returns text language plpgsql immutable set search_path = '' as $$
+declare x text;
+begin
+  if p is null or length(p) > 200 then return null; end if;
+  x := regexp_replace(normalize(p, NFC), '[\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+', ' ', 'g');
+  x := btrim(regexp_replace(x, '[\u0001-\u001F\u007F-\u009F\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]', '', 'g'));
+  if char_length(x) not between 1 and 16 then return null; end if;
+  if regexp_replace(x, '[\s\u200C\u200D\u115F\u1160\u3164\uFE00-\uFE0F]', '', 'g') = '' then return null; end if;
+  return x;
+end $$;
+
+-- Un altro telefono sta usando questo avatar? (un token mai usato vale solo 3 s: la risposta di `entra` puo' essersi persa)
+create or replace function capodanno.occupato(g capodanno.giocatore, p_adesso bigint, p_attivo bigint) returns boolean
+language sql immutable set search_path = '' as
+$$ select g.dentro and g.token is not null and g.visto > p_adesso - p_attivo and (g.token_usato or g.entrato > p_adesso - 3000) $$;
+
+-- ---------------------------------------------------------------- stato: lock e salvataggio
+
+create or replace function capodanno.apri() returns capodanno.tavolo language plpgsql volatile set search_path = '' as $$
+declare s capodanno.tavolo;
+begin
+  select * into strict s from capodanno.tavolo where id = 1 for update;
+  return s;
+end $$;
+
+-- Scrive lo stato; `ver` sale se e' cambiato qualcosa di visibile (o se il chiamante l'ha gia' alzata per i giocatori).
+create or replace function capodanno.salva(s capodanno.tavolo) returns capodanno.tavolo language plpgsql volatile set search_path = '' as $$
+declare v capodanno.tavolo;
+begin
+  select * into strict v from capodanno.tavolo where id = 1;
+  if s.ver <= v.ver then
+    s.ver := v.ver;
+    if (s.fase, s.fase_inizio, s.fase_fine, s.pausa, s.bloccata, s.perde, s.secondi_turno, s.partita, s.scelte)
+       is distinct from (v.fase, v.fase_inizio, v.fase_fine, v.pausa, v.bloccata, v.perde, v.secondi_turno, v.partita, v.scelte) then
+      s.ver := v.ver + 1;
+    end if;
+  end if;
+  if s is distinct from v then
+    update capodanno.tavolo set ver = s.ver, fase = s.fase, fase_inizio = s.fase_inizio, fase_fine = s.fase_fine,
+      scadenza = s.scadenza, pausa = s.pausa, pausa_da = s.pausa_da, bloccata = s.bloccata, perde = s.perde,
+      secondi_turno = s.secondi_turno, n = s.n, partita = s.partita, scelte = s.scelte where id = 1;
+  end if;
+  return s;
+end $$;
+
+-- ---------------------------------------------------------------- fasi
+
+create or replace function capodanno.fase(s capodanno.tavolo, p_fase text, p_inizio bigint, p_durata bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+begin
+  s.fase := p_fase; s.fase_inizio := p_inizio;
+  s.fase_fine := p_inizio + p_durata; s.scadenza := s.fase_fine;
+  s.scelte := '{}';
+  if s.pausa then s.pausa_da := p_inizio; end if;
+  if s.partita is not null and p_fase <> 'esito' then s.partita := s.partita || '{"esito":null}'; end if;
+  return s;
+end $$;
+
+create or replace function capodanno.in_lobby(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+begin
+  s.fase := 'lobby'; s.fase_inizio := p_inizio; s.fase_fine := null; s.scadenza := null;
+  s.pausa := false; s.pausa_da := null; s.partita := null; s.scelte := '{}';
+  delete from capodanno.avatar where cancellato;
+  return s;
+end $$;
+
+-- Scadenza del turno: subito se tutti quelli in linea hanno scelto, altrimenti a fine tempo (piu' la tolleranza di rete).
+create or replace function capodanno.ricalcola(s capodanno.tavolo, p_adesso bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_attivi int; v_mancano int; v_scelte int;
+begin
+  if s.fase <> 'scelta' then return s; end if;
+  select count(*), count(*) filter (where g.online and not s.scelte ? c.id), count(*) filter (where s.scelte ? c.id)
+    into v_attivi, v_mancano, v_scelte
+    from unnest(capodanno.lista(s.partita -> 'cerchio')) c(id)
+    left join capodanno.giocatore g on g.id = c.id::uuid
+    where not coalesce(s.partita #> '{_,fuori}' ? c.id, false);
+  if v_attivi <= 1 or (v_mancano = 0 and v_scelte > 0) then
+    s.scadenza := p_adesso;
+  else
+    s.scadenza := s.fase_fine + case when v_mancano > 0 then capodanno.dur('tolleranza') else 0 end;
+  end if;
+  return s;
+end $$;
+
+create or replace function capodanno.duello(s capodanno.tavolo, p_inizio bigint, p_giro int) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+begin
+  s.partita := s.partita || jsonb_build_object(
+    'duello', jsonb_build_object('a', s.partita #> '{cerchio,0}', 'b', s.partita #> '{cerchio,1}', 'giro', p_giro,
+      'segnale_at', null, 'spari', '{}'::jsonb, 'anticipo', null, 'vincitore', null, 'perdente', null, 'per_caso', false),
+    'scudi_rotti', false,
+    '_', (s.partita -> '_') || jsonb_build_object('segnale', null, 'spari', '{}'::jsonb, 'primo_colpo', null, 'inizio', p_inizio));
+  return capodanno.fase(s, 'duello_passi', p_inizio, capodanno.dur('passi'));
+end $$;
+
+-- Toglie dei giocatori dal cerchio e li mette in coda agli eliminati.
+create or replace function capodanno.togli(p jsonb, p_ids text[]) returns jsonb
+language plpgsql immutable set search_path = '' as $$
+declare v text; c text[] := capodanno.lista(p -> 'cerchio'); via text[] := '{}';
+begin
+  foreach v in array c loop
+    if v = any (p_ids) then
+      via := via || v;
+      p := jsonb_set(p, array['stato', v, 'vivo'], 'false');
+    end if;
+  end loop;
+  if cardinality(via) = 0 then return p; end if;
+  p := jsonb_set(p, '{cerchio}', to_jsonb(array(select x.v from unnest(c) with ordinality x(v, o) where x.v <> all (via) order by x.o)));
+  if jsonb_array_length(p #> '{_,eliminati}') = 0 then p := jsonb_set(p, '{_,primi}', to_jsonb(via)); end if;
+  return jsonb_set(p, '{_,eliminati}', (p #> '{_,eliminati}') || to_jsonb(via));
+end $$;
+
+create or replace function capodanno.vince(s capodanno.tavolo, p_id text, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_perdenti text[]; v_tolti text[];
+begin
+  v_perdenti := capodanno.lista(s.partita #> case when s.perde = 'primo' then '{_,primi}'::text[] else '{_,eliminati}' end);
+  with t as (update capodanno.giocatore set cuori = cuori - 1 where id = any (v_perdenti::uuid[]) and cuori > 0 returning id)
+    select coalesce(array_agg(id::text), '{}') into v_tolti from t;
+  s.partita := s.partita || jsonb_build_object('vincitore', p_id, 'perdenti', to_jsonb(v_perdenti),
+    '_', (s.partita -> '_') || jsonb_build_object('tolti', to_jsonb(v_tolti)));
+  return capodanno.fase(s, 'vincitore', p_inizio, capodanno.dur('vincitore'));
+end $$;
+
+-- Dopo raduno o esito: vincitore, duello o un altro turno.
+create or replace function capodanno.prossimo(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_vivi int; v text;
+begin
+  s.partita := capodanno.togli(s.partita, capodanno.lista(s.partita #> '{_,fuori}'));
+  s.partita := jsonb_set(s.partita, '{_,fuori}', '[]');
+  v_vivi := jsonb_array_length(s.partita -> 'cerchio');
+  if v_vivi = 0 then return capodanno.in_lobby(s, p_inizio); end if;
+  if v_vivi = 1 then return capodanno.vince(s, s.partita #>> '{cerchio,0}', p_inizio); end if;
+  if v_vivi = 2 then return capodanno.duello(s, p_inizio, 1); end if;
+  s.partita := s.partita || jsonb_build_object('turno', (s.partita ->> 'turno')::int + 1,
+    'scudi_rotti', (s.partita #>> '{_,senza_morti}')::int >= 5);
+  s := capodanno.fase(s, 'scelta', p_inizio, s.secondi_turno * capodanno.dur('secondo'));
+  return capodanno.ricalcola(s, p_inizio);
+end $$;
+
+-- Risolve un turno: tutto simultaneo.
+create or replace function capodanno.risolvi(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare
+  p jsonb := s.partita; st jsonb := p -> 'stato'; sonno jsonb := p #> '{_,sonno}';
+  c text[] := capodanno.lista(p -> 'cerchio'); n int := cardinality(c);
+  fuori text[] := capodanno.lista(p #> '{_,fuori}');
+  rotti boolean := (p ->> 'scudi_rotti')::boolean;
+  azioni jsonb := '{}'; tiri jsonb := '{}'; morti jsonb := '[]';
+  colpiti text[] := '{}'; via text[] := '{}'; tutti text[];
+  nullo boolean := false; v text; b text; az text; col int; k int; u text;
+begin
+  for i in 1..n loop
+    v := c[i]; az := s.scelte -> v ->> 'azione'; b := null; col := (st -> v ->> 'colpi')::int;
+    if az = 'spara' and col < 1 then az := null; end if;
+    if az = 'ricarica' then col := least(6, col + 1);
+    elsif az = 'spara' then
+      col := col - 1;
+      b := case when s.scelte -> v ->> 'lato' = 'dx' then c[i % n + 1] else c[(i - 2 + n) % n + 1] end;
+      tiri := jsonb_set(tiri, array[b], coalesce(tiri -> b, '[]') || to_jsonb(v));
+    end if;
+    -- se gli altri sono usciti il turno si e' chiuso da solo: a chi resta non si conta come sonno
+    k := case when az is not null then 0 else coalesce((sonno ->> v)::int, 0) + case when n - cardinality(fuori) > 1 then 1 else 0 end end;
+    sonno := sonno || jsonb_build_object(v, k);
+    if v = any (fuori) or k >= 3 then via := via || v; end if;
+    azioni := azioni || jsonb_build_object(v, jsonb_build_object('azione', az, 'bersaglio', b));
+    st := jsonb_set(st, array[v], (st -> v) || jsonb_build_object('colpi', col, 'scelto', false));
+  end loop;
+
+  if cardinality(via) = n then return capodanno.in_lobby(s, p_inizio); end if;  -- non resta nessuno: annullata
+
+  foreach v in array c loop
+    if tiri ? v and (rotti or (azioni -> v ->> 'azione') is distinct from 'scudo') then colpiti := colpiti || v; end if;
+  end loop;
+  tutti := array(select distinct x from unnest(colpiti || via) x);
+  if cardinality(tutti) = n then
+    nullo := true; tutti := '{}';
+    foreach v in array c loop st := jsonb_set(st, array[v, 'colpi'], '0'); end loop;
+  else
+    foreach v in array c loop
+      continue when v <> all (tutti);
+      if v = any (colpiti) then
+        morti := morti || jsonb_build_array(jsonb_build_object('id', v, 'uccisori', tiri -> v, 'causa', 'sparo'));
+        foreach u in array capodanno.lista(tiri -> v) loop
+          st := jsonb_set(st, array[u, 'kill'], to_jsonb((st -> u ->> 'kill')::int + 1));
+        end loop;
+      else
+        morti := morti || jsonb_build_array(jsonb_build_object('id', v, 'uccisori', '[]'::jsonb,
+          'causa', case when v = any (fuori) then 'host' else 'sonno' end));
+      end if;
+    end loop;
+  end if;
+
+  p := p || jsonb_build_object('stato', st,
+    'esito', jsonb_build_object('azioni', azioni, 'morti', morti, 'nullo', nullo, 'cerchio_prima', to_jsonb(c)),
+    '_', (p -> '_') || jsonb_build_object('sonno', sonno, 'senza_morti',
+      case when cardinality(tutti) = 0 then (p #>> '{_,senza_morti}')::int + 1 else 0 end));
+  s.partita := capodanno.togli(p, tutti);
+  return capodanno.fase(s, 'esito', p_inizio, capodanno.dur(case when cardinality(tutti) > 0 then 'esito_morti' else 'esito' end));
+end $$;
+
+-- Chiude il duello: p_vince null = si guardano gli spari ricevuti.
+create or replace function capodanno.decidi(s capodanno.tavolo, p_vince text, p_caso boolean, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare
+  d jsonb := s.partita -> 'duello'; x jsonb := s.partita -> '_';
+  a text := d ->> 'a'; b text := d ->> 'b';
+  v_segnale bigint := (x ->> 'segnale')::bigint; v_primo text; v_t bigint; v_anticipo text; v_perde text;
+begin
+  if p_vince is null then
+    -- il tempo minore; a parita' chi e' arrivato prima
+    select e.key, e.value::bigint into v_primo, v_t from jsonb_each_text(x -> 'spari') e
+      order by e.value::bigint, (e.key = x ->> 'primo_colpo') desc limit 1;
+    if v_segnale is null or v_t < v_segnale then
+      v_anticipo := v_primo; p_vince := case when v_primo = a then b else a end;
+    else
+      p_vince := v_primo;
+      s.partita := jsonb_set(s.partita, array['stato', p_vince, 'kill'], to_jsonb((s.partita #>> array['stato', p_vince, 'kill'])::int + 1));
+    end if;
+  end if;
+  v_perde := case when p_vince = a then b else a end;
+  s.partita := capodanno.togli(s.partita, array[v_perde]);
+  s.partita := s.partita || jsonb_build_object('duello', d || jsonb_build_object('segnale_at', v_segnale, 'spari', x -> 'spari',
+    'anticipo', v_anticipo, 'vincitore', p_vince, 'perdente', v_perde, 'per_caso', p_caso));
+  return capodanno.fase(s, 'duello_esito', p_inizio, capodanno.dur('duello_esito'));
+end $$;
+
+-- Applica il premio e fa partire la scena.
+create or replace function capodanno.scena(s capodanno.tavolo, p_tipo text, p_bersaglio uuid, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+begin
+  if p_tipo = 'acqua' then
+    update capodanno.giocatore set cuori = cuori + 1 where id = (s.partita ->> 'vincitore')::uuid and cuori < 3;
+  elsif p_tipo = 'ruba' then
+    update capodanno.giocatore set cuori = cuori - 1 where id = p_bersaglio and cuori > 0;
+  end if;
+  s.partita := s.partita || jsonb_build_object('premio', jsonb_build_object('tipo', p_tipo, 'bersaglio', p_bersaglio));
+  return capodanno.fase(s, 'premio_scena', p_inizio, capodanno.dur(case when p_tipo = 'nessuno' then 'scena_nessuno' else 'scena' end));
+end $$;
+
+-- La fase in corso e' scaduta: passa alla successiva.
+create or replace function capodanno.passo(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_id uuid; v_cuori int; v_segnale bigint; v_spari boolean; v_giro int; v_min bigint; v_max bigint;
+begin
+  v_spari := coalesce(s.partita #> '{_,spari}', '{}') <> '{}';
+  case s.fase
+    when 'raduno', 'esito' then return capodanno.prossimo(s, p_inizio);
+    when 'scelta' then return capodanno.risolvi(s, p_inizio);
+    when 'duello_passi' then
+      if v_spari then return capodanno.decidi(s, null, false, p_inizio); end if;
+      v_min := capodanno.dur('segnale_min'); v_max := capodanno.dur('segnale_max');
+      v_segnale := p_inizio + v_min + floor(random() * (v_max - v_min + 1))::bigint;
+      s.partita := jsonb_set(s.partita, '{_,segnale}', to_jsonb(v_segnale));
+      -- fase_fine e' il massimo possibile, uguale per tutti: quella vera farebbe capire ai telefoni quando arriva il segnale
+      s := capodanno.fase(s, 'duello_attesa', p_inizio, v_max + capodanno.dur('reazione'));
+      s.scadenza := v_segnale + capodanno.dur('reazione');
+      return s;
+    when 'duello_attesa' then
+      if v_spari then return capodanno.decidi(s, null, false, p_inizio); end if;
+      v_giro := (s.partita #>> '{duello,giro}')::int;
+      if v_giro >= 3 then
+        return capodanno.decidi(s, s.partita #>> array['duello', case when random() < 0.5 then 'a' else 'b' end], true, p_inizio);
+      end if;
+      return capodanno.duello(s, p_inizio, v_giro + 1);
+    when 'duello_esito' then return capodanno.vince(s, s.partita #>> '{duello,vincitore}', p_inizio);
+    when 'vincitore', 'premio' then
+      v_id := (s.partita ->> 'vincitore')::uuid;
+      select cuori into v_cuori from capodanno.giocatore where id = v_id and dentro;
+      if s.fase = 'vincitore' and v_cuori is not null
+         and (v_cuori < 3 or exists (select 1 from capodanno.giocatore where dentro and id <> v_id and cuori > 0)) then
+        return capodanno.fase(s, 'premio', p_inizio, capodanno.dur('premio'));
+      end if;
+      -- tempo scaduto, vincitore sparito o niente da scegliere
+      return capodanno.scena(s, case when s.fase = 'premio' and v_cuori < 3 then 'acqua' else 'nessuno' end, null, p_inizio);
+    when 'premio_scena' then return capodanno.in_lobby(s, p_inizio);
+    else return capodanno.in_lobby(s, p_inizio);
+  end case;
+end $$;
+
+-- Recupera tutte le scadenze passate. Un piccolo ritardo non sposta l'orologio della partita; dopo un buco la fase nuova parte da adesso.
+create or replace function capodanno.avanza(s capodanno.tavolo, p_adesso bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_prima capodanno.tavolo := s;
+begin
+  for i in 1..12 loop
+    exit when s.pausa or s.scadenza is null or s.scadenza > p_adesso;
+    s := capodanno.passo(s, case when p_adesso - s.scadenza <= 400 then s.scadenza else p_adesso end);
+  end loop;
+  return s;
+exception when others then  -- uno stato rovinato non deve bloccare la serata: si torna in lobby
+  perform capodanno.guasto('avanza ' || v_prima.fase, sqlerrm || ' ' || coalesce(v_prima.partita::text, ''));
+  return capodanno.in_lobby(v_prima, p_adesso);
+end $$;
+
+-- Presenze + avanzamento. Da chiamare con il lock preso, prima di ogni azione. p_io = chi sta chiamando (null = TV o host).
+create or replace function capodanno.vivi(s capodanno.tavolo, p_io uuid, p_adesso bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_off bigint := capodanno.dur('offline'); v_cambi int; v_n int;
+begin
+  if s.fase <> 'lobby' and exists (select 1 from capodanno.giocatore where online and visto < p_adesso - v_off - 3000) then
+    -- nessuno interrogava da un pezzo (e' caduta la rete di casa): tutti hanno di nuovo qualche secondo per tornare
+    update capodanno.giocatore set visto = p_adesso where online;
+  end if;
+  update capodanno.giocatore set online = false where online and visto < p_adesso - v_off and id is distinct from p_io;
+  get diagnostics v_cambi = row_count;
+  if p_io is not null then
+    if exists (select 1 from capodanno.giocatore where id = p_io and not online) then v_cambi := v_cambi + 1; end if;
+    update capodanno.giocatore set online = true, visto = p_adesso, token_usato = true where id = p_io;
+  end if;
+  if v_cambi > 0 then
+    s.ver := s.ver + 1;
+    s := capodanno.ricalcola(s, p_adesso);
+  end if;
+  return capodanno.salva(capodanno.avanza(s, p_adesso));
+end $$;
+
+-- Un giocatore lascia la partita (esce, cacciato, eliminato dall'host).
+create or replace function capodanno.fuori(s capodanno.tavolo, p_id uuid, p_adesso bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v text := p_id::text; v_altro text;
+begin
+  if s.fase in ('raduno', 'scelta', 'esito') then
+    -- durante la scelta i vicini non devono cambiare: esce alla fine del turno
+    if s.partita -> 'cerchio' ? v and not s.partita #> '{_,fuori}' ? v then
+      s.partita := jsonb_set(s.partita, '{_,fuori}', (s.partita #> '{_,fuori}') || to_jsonb(v));
+      s := capodanno.ricalcola(s, p_adesso);
+    end if;
+  elsif s.fase in ('duello_passi', 'duello_attesa') and s.partita -> 'cerchio' ? v then
+    v_altro := case when s.partita #>> '{duello,a}' = v then s.partita #>> '{duello,b}' else s.partita #>> '{duello,a}' end;
+    s.partita := capodanno.togli(s.partita, array[v]);
+    s.partita := jsonb_set(s.partita, '{duello}', (s.partita -> 'duello') || jsonb_build_object('vincitore', v_altro, 'perdente', v));
+    s := capodanno.vince(s, v_altro, p_adesso);
+  elsif s.fase = 'premio' and s.partita ->> 'vincitore' = v then
+    s := capodanno.scena(s, 'nessuno', null, p_adesso);
+  end if;
+  return s;
+end $$;
+
+-- Fuori dalla lobby: libera l'avatar, cuori e shot restano segnati.
+create or replace function capodanno.congeda(s capodanno.tavolo, p_id uuid, p_adesso bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+begin
+  if s.fase <> 'lobby' then s := capodanno.fuori(s, p_id, p_adesso); end if;
+  update capodanno.giocatore set dentro = false, token = null, token_usato = false, online = false, visto = 0 where id = p_id;
+  s.ver := s.ver + 1;
+  return s;
+end $$;
+
+-- ---------------------------------------------------------------- vista (un'unica query: tutto dalla stessa fotografia del database)
+
+create or replace function capodanno.vista(p_io uuid, p_ver text) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare r jsonb;
+begin
+  select case when t.ver::text = p_ver then
+    jsonb_build_object('ok', true, 'ora', capodanno.adesso(), 'ver', t.ver, 'uguale', true)
+  else jsonb_build_object(
+    'ok', true, 'ora', capodanno.adesso(), 'ver', t.ver, 'fase', t.fase, 'fase_inizio', t.fase_inizio, 'fase_fine', t.fase_fine,
+    'pausa', t.pausa, 'pausa_da', case when t.pausa then t.pausa_da end, 'bloccata', t.bloccata,
+    'impostazioni', jsonb_build_object('perde', t.perde, 'secondi_turno', t.secondi_turno),
+    'io', p_io,
+    'giocatori', coalesce((
+      select jsonb_agg(jsonb_build_object('id', g.id, 'nick', a.nick, 'sesso', a.sesso, 'foto_ver', a.foto_ver,
+          'cuori', g.cuori, 'shot', g.shot, 'online', g.online, 'deve_bere', g.cuori = 0,
+          'in_gioco', coalesce(t.partita -> 'stato' ? g.id::text, false), 'uscito', not g.dentro) order by g.ordine, g.id)
+      from capodanno.giocatore g join capodanno.avatar a on a.id = g.id
+      where g.dentro or t.partita -> 'stato' ? g.id::text or t.partita #>> '{premio,bersaglio}' = g.id::text), '[]'),
+    'partita', (t.partita - '_')
+      || jsonb_build_object('mia_scelta', case when t.fase = 'scelta' then t.scelte -> p_io::text end)
+      || case when t.fase = 'duello_attesa' and p_io is null then jsonb_build_object('duello',
+           (t.partita -> 'duello') || jsonb_build_object('segnale_at', t.partita #> '{_,segnale}')) else '{}' end)
+  end into strict r from capodanno.tavolo t where t.id = 1;
+  return r;
+end $$;
+
+-- ================================================================ RPC pubbliche
+-- Tutti i parametri sono text (o jsonb): un valore strampalato non deve far fallire la chiamata prima di entrare qui.
+
+create or replace function public.stato(p_festa text default null, p_token text default null, p_ver text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare v_io uuid; v_adesso bigint := capodanno.adesso(); v_serve boolean; v_batti boolean := false; c record; g capodanno.giocatore;
+begin
+  select k.codice, (k.durate ->> 'offline')::bigint as offline, (k.durate ->> 'battito')::bigint as battito,
+      not t.pausa and t.scadenza <= v_adesso as scaduta,
+      exists (select 1 from capodanno.giocatore x where x.online and x.visto < v_adesso - (k.durate ->> 'offline')::bigint) as spariti
+    into strict c from capodanno.config k, capodanno.tavolo t where k.id = 1 and t.id = 1;
+  if upper(btrim(p_festa)) is distinct from upper(c.codice) then
+    return capodanno.errore('festa', 'Il codice della festa non è giusto') || jsonb_build_object('ora', v_adesso);
+  end if;
+  if p_token is not null then
+    select x.* into g from capodanno.giocatore x where x.token = capodanno.in_uuid(p_token) and x.dentro;
+    if not found then
+      return capodanno.errore('token', 'Scegli di nuovo il tuo avatar') || jsonb_build_object('ora', v_adesso);
+    end if;
+    v_io := g.id;
+    v_batti := g.visto < v_adesso - c.battito or not g.token_usato;
+  end if;
+  v_serve := coalesce(c.scaduta, false) or c.spariti or (v_io is not null and not g.online);
+  if v_serve then
+    declare s capodanno.tavolo;
+    begin
+      s := capodanno.apri();
+      if v_io is not null then
+        v_io := capodanno.chi(p_token);  -- mentre si aspettava il lock l'avatar puo' essere passato a un altro telefono
+        if v_io is null then
+          return capodanno.errore('token', 'Scegli di nuovo il tuo avatar') || jsonb_build_object('ora', capodanno.adesso());
+        end if;
+      end if;
+      s := capodanno.vivi(s, v_io, capodanno.adesso());
+    end;
+  elsif v_batti then
+    -- solo la propria riga, senza lock di stato: non puo' incrociarsi con chi ha lo stato in mano
+    update capodanno.giocatore set visto = greatest(visto, v_adesso), token_usato = true where id = v_io and token = capodanno.in_uuid(p_token);
+  end if;
+  return capodanno.vista(v_io, p_ver);
+exception when others then return capodanno.guasto('stato', sqlerrm);
+end $$;
+
+create or replace function public.crea_avatar(p_festa text default null, p_nick text default null, p_sesso text default null,
+  p_normale text default null, p_triste text default null, p_felice text default null, p_id text default null, p_segreto text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; a record; v_nick text; v_id uuid; v_nuovo boolean := p_id is null;
+begin
+  if not capodanno.festa_ok(p_festa) then return capodanno.errore('festa', 'Il codice della festa non è giusto'); end if;
+  v_nick := capodanno.nick_pulito(p_nick);
+  if v_nick is null and (v_nuovo or p_nick is not null) then return capodanno.errore('nick', 'Il nome deve avere da 1 a 16 caratteri'); end if;
+  if (v_nuovo or p_sesso is not null) and coalesce(p_sesso, '') not in ('m', 'f') then return capodanno.errore('dati', 'Scegli maschio o femmina'); end if;
+  if ((v_nuovo or p_normale is not null) and not capodanno.foto_ok(p_normale))
+     or ((v_nuovo or p_triste is not null) and not capodanno.foto_ok(p_triste))
+     or ((v_nuovo or p_felice is not null) and not capodanno.foto_ok(p_felice)) then
+    return capodanno.errore('foto', 'Servono tre foto valide: rifalle e riprova');
+  end if;
+  s := capodanno.apri();
+  if v_nuovo then
+    -- il telefono propone il segreto: se la prima risposta si e' persa, la ripetizione ritrova lo stesso avatar e lo aggiorna
+    select x.id, x.segreto into a from capodanno.avatar x where x.segreto = capodanno.in_uuid(p_segreto) and not x.cancellato limit 1;
+    if found then v_id := a.id; v_nuovo := false; end if;
+  else
+    select x.id, x.segreto into a from capodanno.avatar x
+      where x.id = capodanno.in_uuid(p_id) and x.segreto = capodanno.in_uuid(p_segreto) and not x.cancellato;
+    if not found then return capodanno.errore('dati', 'Questo avatar non si può modificare da questo telefono'); end if;
+    v_id := a.id;
+  end if;
+  if v_nick is not null and exists (select 1 from capodanno.avatar x
+      where lower(x.nick) = lower(v_nick) and not x.cancellato and x.id is distinct from v_id) then
+    return capodanno.errore('nick', 'Questo nome è già preso, scegline un altro');
+  end if;
+  if v_nuovo then
+    if (select count(*) from capodanno.avatar where not cancellato) >= 60 then
+      return capodanno.errore('dati', 'Siamo già in troppi: chiedi a chi organizza');
+    end if;
+    insert into capodanno.avatar (nick, sesso, normale, triste, felice, segreto)
+      values (v_nick, p_sesso, p_normale, p_triste, p_felice, coalesce(capodanno.in_uuid(p_segreto), gen_random_uuid()))
+      returning id, segreto into a;
+    insert into capodanno.giocatore (id) values (a.id);
+  else
+    update capodanno.avatar set nick = coalesce(v_nick, nick), sesso = coalesce(p_sesso, sesso),
+      normale = coalesce(p_normale, normale), triste = coalesce(p_triste, triste), felice = coalesce(p_felice, felice),
+      foto_ver = foto_ver + case when coalesce(p_normale, p_triste, p_felice) is null then 0 else 1 end
+      where id = v_id;
+    s.ver := s.ver + 1;
+    s := capodanno.salva(s);
+  end if;
+  return jsonb_build_object('ok', true, 'id', a.id, 'segreto', a.segreto);
+exception when others then return capodanno.guasto('crea_avatar', sqlerrm);
+end $$;
+
+create or replace function public.lista_avatar(p_festa text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare v_adesso bigint := capodanno.adesso(); v_attivo bigint := capodanno.dur('attivo');
+begin
+  if not capodanno.festa_ok(p_festa) then return capodanno.errore('festa', 'Il codice della festa non è giusto'); end if;
+  return jsonb_build_object('ok', true, 'avatar', coalesce((
+    select jsonb_agg(jsonb_build_object('id', a.id, 'nick', a.nick, 'sesso', a.sesso, 'foto_ver', a.foto_ver,
+        'occupato', capodanno.occupato(g, v_adesso, v_attivo)) order by lower(a.nick), a.id)
+      from capodanno.avatar a join capodanno.giocatore g on g.id = a.id where not a.nascosto and not a.cancellato), '[]'));
+exception when others then return capodanno.guasto('lista_avatar', sqlerrm);
+end $$;
+
+create or replace function public.foto(p_festa text default null, p_id text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare r jsonb;
+begin
+  if not capodanno.festa_ok(p_festa) then return capodanno.errore('festa', 'Il codice della festa non è giusto'); end if;
+  select jsonb_build_object('ok', true, 'foto_ver', foto_ver, 'normale', normale, 'triste', triste, 'felice', felice)
+    into r from capodanno.avatar where id = capodanno.in_uuid(p_id);
+  return coalesce(r, capodanno.errore('dati', 'Avatar non trovato'));
+exception when others then return capodanno.guasto('foto', sqlerrm);
+end $$;
+
+create or replace function public.entra(p_festa text default null, p_id text default null, p_segreto text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; g capodanno.giocatore; a record; v_adesso bigint; v_token uuid := gen_random_uuid();
+begin
+  if not capodanno.festa_ok(p_festa) then return capodanno.errore('festa', 'Il codice della festa non è giusto'); end if;
+  s := capodanno.apri();
+  v_adesso := capodanno.adesso();
+  select x.id, x.nascosto, coalesce(x.segreto = capodanno.in_uuid(p_segreto), false) as mio into a
+    from capodanno.avatar x where x.id = capodanno.in_uuid(p_id) and not x.cancellato;
+  if not found then return capodanno.errore('dati', 'Avatar non trovato'); end if;
+  select * into strict g from capodanno.giocatore where id = a.id;
+  if a.nascosto and not g.dentro then return capodanno.errore('dati', 'Avatar non trovato'); end if;
+  if s.bloccata and not g.dentro then return capodanno.errore('chiusa', 'La lobby è chiusa: chiedi a chi organizza'); end if;
+  if not a.mio and capodanno.occupato(g, v_adesso, capodanno.dur('attivo')) then
+    return capodanno.errore('occupato', 'Questo avatar è già su un altro telefono');
+  end if;
+  update capodanno.giocatore set dentro = true, token = v_token, token_usato = false, entrato = v_adesso, visto = v_adesso, online = true,
+    ordine = case when dentro then ordine else nextval('capodanno.ordine') end where id = a.id;
+  s.ver := s.ver + 1;
+  s := capodanno.vivi(capodanno.ricalcola(s, v_adesso), null, v_adesso);
+  return jsonb_build_object('ok', true, 'token', v_token);
+exception when others then return capodanno.guasto('entra', sqlerrm);
+end $$;
+
+create or replace function public.esci(p_token text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v_adesso bigint;
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return jsonb_build_object('ok', true); end if;  -- gia' fuori: va bene lo stesso
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  s := capodanno.congeda(s, v_io, v_adesso);
+  s := capodanno.salva(capodanno.avanza(s, v_adesso));
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('esci', sqlerrm);
+end $$;
+
+create or replace function public.scegli(p_token text default null, p_turno text default null, p_azione text default null, p_lato text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v text; v_adesso bigint; v_scelta jsonb; v_colpi int; v_turno int := capodanno.in_intero(p_turno);
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  v := v_io::text;
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  if coalesce(p_azione, '') not in ('ricarica', 'scudo', 'spara') then return capodanno.errore('dati', 'Mossa non valida'); end if;
+  if p_azione = 'spara' and coalesce(p_lato, '') not in ('sx', 'dx') then return capodanno.errore('dati', 'Scegli a chi sparare'); end if;
+  v_scelta := jsonb_build_object('azione', p_azione, 'lato', case when p_azione = 'spara' then p_lato end);
+  if s.fase = 'esito' and (s.partita ->> 'turno')::int = v_turno and s.partita #>> array['esito', 'azioni', v, 'azione'] = p_azione then
+    return jsonb_build_object('ok', true);  -- doppio tocco: la stessa mossa era gia' arrivata
+  end if;
+  if s.fase <> 'scelta' or s.pausa or (s.partita ->> 'turno')::int is distinct from v_turno then
+    return capodanno.errore('fase', case when s.pausa then 'Il gioco è in pausa' else 'Troppo tardi!' end);
+  end if;
+  if not s.partita -> 'cerchio' ? v or s.partita #> '{_,fuori}' ? v then return capodanno.errore('fase', 'Non sei in gioco'); end if;
+  v_colpi := (s.partita #>> array['stato', v, 'colpi'])::int;
+  if p_azione = 'spara' and v_colpi < 1 then return capodanno.errore('colpi', 'Non hai colpi: ricarica!'); end if;
+  if p_azione = 'ricarica' and v_colpi >= 6 then return capodanno.errore('colpi', 'Hai già sei colpi'); end if;
+  s.scelte := s.scelte || jsonb_build_object(v, v_scelta);
+  s.partita := jsonb_set(s.partita, array['stato', v, 'scelto'], 'true');
+  s := capodanno.salva(capodanno.avanza(capodanno.ricalcola(s, v_adesso), v_adesso));
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('scegli', sqlerrm);
+end $$;
+
+create or replace function public.spara_duello(p_token text default null, p_t text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v text; v_adesso bigint; v_t bigint; v_inizio bigint;
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  v := v_io::text;
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  if s.fase in ('duello_passi', 'duello_attesa') and s.partita #> '{_,spari}' ? v
+     or s.fase = 'duello_esito' and s.partita #> '{duello,spari}' ? v then
+    return jsonb_build_object('ok', true);  -- vale il primo colpo
+  end if;
+  if s.fase not in ('duello_passi', 'duello_attesa') or s.pausa then
+    return capodanno.errore('fase', case when s.pausa then 'Il gioco è in pausa' else 'Troppo tardi!' end);
+  end if;
+  if not s.partita -> 'cerchio' ? v then return capodanno.errore('fase', 'Non sei nel duello'); end if;
+  v_t := case when p_t ~ '^[0-9]{1,15}(\.[0-9]{1,20})?$' then floor(p_t::numeric)::bigint else v_adesso end;
+  v_t := greatest(v_adesso - capodanno.dur('indietro'), least(v_t, v_adesso));
+  v_inizio := (s.partita #>> '{_,inizio}')::bigint;
+  if v_t < v_inizio and (s.partita #>> '{duello,giro}')::int > 1 then
+    return capodanno.errore('fase', 'Troppo tardi!');  -- colpo del giro precedente arrivato in ritardo: non e' un anticipo
+  end if;
+  v_t := greatest(v_t, v_inizio);
+  if s.partita #> '{_,spari}' = '{}' then
+    s.partita := jsonb_set(s.partita, '{_,primo_colpo}', to_jsonb(v));
+    s.fase_fine := v_adesso + capodanno.dur('attesa_altro');  -- si aspetta l'altro, che puo' aver premuto prima con la rete lenta
+  else
+    s.fase_fine := v_adesso;
+  end if;
+  s.scadenza := s.fase_fine;
+  s.partita := jsonb_set(s.partita, array['_', 'spari', v], to_jsonb(v_t));
+  s := capodanno.salva(capodanno.avanza(s, v_adesso));
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('spara_duello', sqlerrm);
+end $$;
+
+create or replace function public.premio(p_token text default null, p_tipo text default null, p_bersaglio text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v_adesso bigint; v_b uuid := capodanno.in_uuid(p_bersaglio);
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  if coalesce(p_tipo, '') not in ('acqua', 'ruba') then return capodanno.errore('dati', 'Scegli il premio'); end if;
+  if s.fase = 'premio_scena' and s.partita ->> 'vincitore' = v_io::text and s.partita #>> '{premio,tipo}' = p_tipo then
+    return jsonb_build_object('ok', true);  -- doppio tocco
+  end if;
+  if s.pausa then return capodanno.errore('fase', 'Il gioco è in pausa'); end if;
+  if s.fase <> 'premio' or s.partita ->> 'vincitore' is distinct from v_io::text then
+    return capodanno.errore('fase', 'Non è il momento di scegliere il premio');
+  end if;
+  if p_tipo = 'acqua' then
+    if (select cuori from capodanno.giocatore where id = v_io) >= 3 then return capodanno.errore('cuori', 'Hai già tre cuori'); end if;
+    v_b := null;
+  elsif v_b is null or v_b = v_io or not exists (select 1 from capodanno.giocatore where id = v_b and dentro and cuori > 0) then
+    return capodanno.errore('bersaglio', 'Scegli qualcuno che ha almeno un cuore');
+  end if;
+  s := capodanno.salva(capodanno.scena(s, p_tipo, v_b, v_adesso));
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('premio', sqlerrm);
+end $$;
+
+create or replace function public.bevuto(p_token text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid;
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  s := capodanno.vivi(s, v_io, capodanno.adesso());
+  update capodanno.giocatore set cuori = 3, shot = shot + 1 where id = v_io and cuori = 0;
+  if not found then return capodanno.errore('cuori', 'Non devi bere: hai ancora dei cuori'); end if;
+  s.ver := s.ver + 1;
+  s := capodanno.salva(s);
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('bevuto', sqlerrm);
+end $$;
+
+create or replace function public.host(p_chiave text default null, p_azione text default null, p_dati jsonb default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  s capodanno.tavolo; v_adesso bigint; v_id uuid; v_int int; v_bool boolean; v_n int; v_ids text[]; v_perde text;
+  d jsonb := case when jsonb_typeof(p_dati) = 'object' then p_dati else '{}'::jsonb end;
+  fatto constant jsonb := '{"ok":true}';
+begin
+  if not coalesce((select chiave_hash = encode(sha256(convert_to(p_chiave, 'UTF8')), 'hex') from capodanno.config where id = 1), false) then
+    return capodanno.errore('host', 'Chiave host sbagliata');
+  end if;
+  if p_azione = 'verifica' then return fatto; end if;
+  if p_azione = 'elenco' then
+    v_adesso := capodanno.adesso();
+    return jsonb_build_object('ok', true, 'avatar', coalesce((
+      select jsonb_agg(jsonb_build_object('id', a.id, 'nick', a.nick, 'sesso', a.sesso, 'foto_ver', a.foto_ver,
+          'occupato', capodanno.occupato(g, v_adesso, capodanno.dur('attivo')), 'nascosto', a.nascosto, 'in_lobby', g.dentro,
+          'online', g.online, 'cuori', g.cuori, 'shot', g.shot) order by lower(a.nick), a.id)
+        from capodanno.avatar a join capodanno.giocatore g on g.id = a.id where not a.cancellato), '[]'));
+  end if;
+  if p_azione is null or p_azione not in ('avvia', 'annulla', 'pausa', 'riprendi', 'salta', 'elimina', 'caccia', 'libera', 'nascondi',
+      'cancella', 'cuori', 'shot', 'bevuto', 'bevuto_tutti', 'blocca', 'impostazioni', 'nuova_serata') then
+    return capodanno.errore('dati', 'Comando sconosciuto');
+  end if;
+
+  s := capodanno.apri();
+  v_adesso := capodanno.adesso();
+
+  -- le due vie d'uscita non passano dall'avanzamento: funzionano anche se qualcosa si e' incastrato
+  if p_azione = 'annulla' then
+    if s.fase in ('vincitore', 'premio') then  -- i cuori erano gia' stati tolti: si restituiscono
+      update capodanno.giocatore set cuori = cuori + 1 where cuori < 3 and id = any (capodanno.lista(s.partita #> '{_,tolti}')::uuid[]);
+    end if;
+    if s.fase <> 'lobby' then s := capodanno.salva(capodanno.in_lobby(s, v_adesso)); end if;
+    return fatto;
+  elsif p_azione = 'nuova_serata' then
+    s := capodanno.in_lobby(s, v_adesso);
+    update capodanno.giocatore set dentro = false, token = null, token_usato = false, online = false, visto = 0, cuori = 3, shot = 0;
+    s.bloccata := false; s.ver := s.ver + 1;
+    s := capodanno.salva(s);
+    return fatto;
+  end if;
+
+  s := capodanno.vivi(s, null, v_adesso);
+
+  if p_azione in ('elimina', 'caccia', 'libera', 'nascondi', 'cancella', 'cuori', 'shot', 'bevuto') then
+    select a.id into v_id from capodanno.avatar a where a.id = capodanno.in_uuid(d ->> 'id') and not a.cancellato;
+    if not found and p_azione = 'elimina' then  -- un avatar appena cancellato puo' essere ancora nel cerchio
+      return capodanno.errore('bersaglio', 'Non è in gioco');
+    elsif not found then return capodanno.errore('dati', 'Avatar non trovato'); end if;
+  end if;
+  v_int := capodanno.in_intero(d ->> 'valore');
+  v_bool := case d ->> 'valore' when 'true' then true when 'false' then false end;
+
+  case p_azione
+    when 'avvia' then
+      if s.fase <> 'lobby' then return capodanno.errore('fase', 'C''è già una partita in corso'); end if;
+      if coalesce(d ->> 'gioco', '007') <> '007' then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
+      if coalesce(d ->> 'forza', '') <> 'true' and exists (select 1 from capodanno.giocatore where dentro and cuori = 0) then
+        return capodanno.errore('shot', 'Qualcuno deve ancora bere lo shot');
+      end if;
+      -- gioca chi e' presente (visto di recente): chi e' andato via col telefono spento resta spettatore
+      select array_agg(g.id::text order by random()) into v_ids from capodanno.giocatore g
+        where g.dentro and g.cuori > 0 and g.token is not null and g.visto > v_adesso - capodanno.dur('attivo');
+      if coalesce(cardinality(v_ids), 0) < 2 then return capodanno.errore('pochi', 'Servono almeno due giocatori collegati'); end if;
+      s.n := s.n + 1;
+      s.partita := jsonb_build_object('n', s.n, 'gioco', '007', 'turno', 0, 'scudi_rotti', false, 'cerchio', to_jsonb(v_ids),
+        'stato', (select jsonb_object_agg(x, '{"vivo":true,"colpi":0,"kill":0,"scelto":false}'::jsonb) from unnest(v_ids) x),
+        'esito', null, 'duello', null, 'vincitore', null, 'perdenti', null, 'premio', null,
+        '_', '{"sonno":{},"senza_morti":0,"fuori":[],"eliminati":[],"primi":[]}'::jsonb);
+      s := capodanno.fase(s, 'raduno', v_adesso, capodanno.dur('raduno'));
+
+    when 'pausa' then
+      if s.fase = 'lobby' then return capodanno.errore('fase', 'Non c''è nessuna partita'); end if;
+      if not s.pausa then s.pausa := true; s.pausa_da := v_adesso; end if;
+    when 'riprendi' then
+      if s.fase = 'lobby' then return capodanno.errore('fase', 'Non c''è nessuna partita'); end if;
+      if s.pausa then
+        s.pausa := false;
+        if s.fase in ('duello_passi', 'duello_attesa') then
+          s := capodanno.duello(s, v_adesso, (s.partita #>> '{duello,giro}')::int);
+        else
+          s.fase_inizio := s.fase_inizio + v_adesso - s.pausa_da;
+          s.fase_fine := s.fase_fine + v_adesso - s.pausa_da;
+          s.scadenza := s.scadenza + v_adesso - s.pausa_da;
+          s := capodanno.ricalcola(s, v_adesso);
+        end if;
+        s.pausa_da := null;
+      end if;
+    when 'salta' then
+      if s.fase = 'lobby' then return capodanno.errore('fase', 'Non c''è nessuna partita'); end if;
+      s := capodanno.passo(s, v_adesso);
+
+    when 'elimina' then
+      if s.fase not in ('raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa') then
+        return capodanno.errore('fase', 'Adesso non si può eliminare nessuno');
+      end if;
+      if not s.partita -> 'cerchio' ? v_id::text then return capodanno.errore('bersaglio', 'Non è in gioco'); end if;
+      s := capodanno.fuori(s, v_id, v_adesso);
+    when 'caccia' then
+      if exists (select 1 from capodanno.giocatore where id = v_id and dentro) then s := capodanno.congeda(s, v_id, v_adesso); end if;
+    when 'libera' then
+      update capodanno.giocatore set token = null, token_usato = false, online = false, visto = 0 where id = v_id and token is not null;
+      if found then s.ver := s.ver + 1; s := capodanno.ricalcola(s, v_adesso); end if;
+    when 'cancella' then
+      s := capodanno.congeda(s, v_id, v_adesso);
+      update capodanno.avatar set cancellato = true where id = v_id;
+      if s.fase = 'lobby' then delete from capodanno.avatar where cancellato; end if;
+    when 'nascondi' then
+      if v_bool is null then return capodanno.errore('dati', 'Valore non valido'); end if;
+      update capodanno.avatar set nascosto = v_bool where id = v_id;
+
+    when 'cuori' then
+      if v_int is null or v_int not between 0 and 3 then return capodanno.errore('dati', 'I cuori vanno da 0 a 3'); end if;
+      update capodanno.giocatore set cuori = v_int where id = v_id;
+      s.ver := s.ver + 1;
+    when 'shot' then
+      if v_int is null or v_int not between 0 and 999 then return capodanno.errore('dati', 'Numero di shot non valido'); end if;
+      update capodanno.giocatore set shot = v_int where id = v_id;
+      s.ver := s.ver + 1;
+    when 'bevuto' then
+      update capodanno.giocatore set cuori = 3, shot = shot + 1 where id = v_id and cuori = 0;
+      if not found then return capodanno.errore('cuori', 'Non deve bere: ha ancora dei cuori'); end if;
+      s.ver := s.ver + 1;
+    when 'bevuto_tutti' then
+      update capodanno.giocatore set cuori = 3, shot = shot + 1 where dentro and cuori = 0;
+      if found then s.ver := s.ver + 1; end if;
+
+    when 'blocca' then
+      if v_bool is null then return capodanno.errore('dati', 'Valore non valido'); end if;
+      s.bloccata := v_bool;
+    when 'impostazioni' then
+      v_perde := d ->> 'perde'; v_n := capodanno.in_intero(d ->> 'secondi_turno');
+      if (d ? 'perde' and coalesce(v_perde, '') not in ('tutti', 'primo'))
+         or (d ? 'secondi_turno' and (v_n is null or v_n not between 3 and 15)) then
+        return capodanno.errore('dati', 'Impostazione non valida');
+      end if;
+      s.perde := coalesce(v_perde, s.perde); s.secondi_turno := coalesce(v_n, s.secondi_turno);
+  end case;
+
+  s := capodanno.salva(capodanno.avanza(s, v_adesso));
+  return fatto;
+exception when others then return capodanno.guasto('host ' || coalesce(left(p_azione, 40), ''), sqlerrm);
+end $$;
+
+-- ---------------------------------------------------------------- permessi: ai telefoni solo le RPC
+
+revoke all on all tables in schema capodanno from public, anon, authenticated;
+revoke all on all sequences in schema capodanno from public, anon, authenticated;
+revoke all on all functions in schema capodanno from public, anon, authenticated;
+revoke all on schema capodanno from public, anon, authenticated;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['stato(text,text,text)', 'crea_avatar(text,text,text,text,text,text,text,text)', 'lista_avatar(text)',
+    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)',
+    'premio(text,text,text)', 'bevuto(text)', 'host(text,text,jsonb)'] loop
+    execute 'revoke all on function public.' || f || ' from public';
+    execute 'grant execute on function public.' || f || ' to anon, authenticated';
+  end loop;
+end $$;
+
+notify pgrst, 'reload schema';

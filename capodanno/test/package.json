@@ -1,0 +1,7 @@
+{
+  "name": "capodanno-test",
+  "private": true,
+  "type": "module",
+  "scripts": { "server": "node server.mjs", "test": "node --test regole.test.mjs", "carico": "node carico.mjs" },
+  "dependencies": { "pg": "^8.13.0" }
+}

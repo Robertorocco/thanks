@@ -1,0 +1,108 @@
+// Banco di prova: ogni scena con dati finti. ?scena=lobby&n=8  (&pulito = senza barra). Non parla col server.
+import { oraServer } from '../comune/api.js';
+import { Regia } from './regia.js';
+import { Suoni } from './suoni.js';
+import { scalaPalco, tastoMusica } from './palco.js';
+
+const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), pulito = q.has('pulito');
+const NOMI = ['Ciro', 'Nunzia', 'Gennaro', 'Assunta', 'Roberto', 'Titti', 'Pasquale', 'Mariarosaria', 'Enzo', 'Imma', 'Salvatore il Re', 'Lella', 'Antonio', 'Carmela', 'Peppe', 'Fortuna', 'Mimmo', 'Rosaria', 'Vincenzo', 'Giusy', 'Totò', 'Anna', 'Luca', 'Sofia'];
+const G = (n, f = () => ({})) => Array.from({ length: n }, (_, i) => ({ id: `finto-${i}`, nick: NOMI[i % 24] + (i > 23 ? i : ''), sesso: i % 2 ? 'f' : 'm', foto_ver: 1, cuori: [3, 2, 3, 1, 2][i % 5], shot: [0, 0, 1, 2, 0, 4, 0, 6, 1, 8][i % 10], online: i % 9 !== 7, deve_bere: false, in_gioco: true, ...f(i) }));
+const base = (fase, durata, giocatori, partita = null, eta = 0) => { const t = oraServer() - eta; return { ok: true, ora: oraServer(), ver: Math.random(), fase, fase_inizio: t, fase_fine: durata ? t + durata : null, pausa: false, bloccata: false, impostazioni: { perde: 'tutti', secondi_turno: 5 }, io: null, giocatori, partita }; };
+const ids = g => g.map(x => x.id), casa = v => v[Math.floor(Math.random() * v.length)];
+const P = (g, extra = {}) => ({ n: 1, gioco: '007', turno: 3, scudi_rotti: false, cerchio: ids(g), stato: Object.fromEntries(g.map((x, i) => [x.id, { vivo: true, colpi: i % 4, kill: i % 3, scelto: i % 3 === 0 }])), ...extra });
+
+// Un turno finto ma coerente con le regole.
+function turno(cerchio, stato, { scudiRotti = false, nullo = false } = {}) {
+  const n = cerchio.length, azioni = {}, s = JSON.parse(JSON.stringify(stato));
+  cerchio.forEach((id, i) => { const dx = cerchio[(i + 1) % n], sx = cerchio[(i - 1 + n) % n], r = Math.random();
+    if (nullo) { s[id].colpi = Math.max(1, s[id].colpi); azioni[id] = { azione: 'spara', bersaglio: dx }; }
+    else if (r < .36 && s[id].colpi > 0) azioni[id] = { azione: 'spara', bersaglio: Math.random() < .5 ? dx : sx }; else if (r < .66) azioni[id] = { azione: 'scudo' }; else if (r < .95) azioni[id] = { azione: 'ricarica' }; });
+  const colpiti = new Map();
+  for (const id in azioni) { const a = azioni[id]; if (a.azione === 'spara') { s[id].colpi--; if (scudiRotti || azioni[a.bersaglio]?.azione !== 'scudo') colpiti.set(a.bersaglio, [...(colpiti.get(a.bersaglio) || []), id]); } if (a.azione === 'ricarica') s[id].colpi = Math.min(6, s[id].colpi + 1); }
+  const tutti = colpiti.size === n; if (tutti) for (const id of cerchio) s[id].colpi = 0;
+  const morti = tutti ? [] : [...colpiti].map(([id, uccisori]) => ({ id, uccisori, causa: 'sparo' }));
+  for (const m of morti) { s[m.id].vivo = false; for (const u of m.uccisori) s[u].kill++; }
+  return { stato: s, dopo: cerchio.filter(id => tutti || !colpiti.has(id)), esito: { azioni, morti, nullo: tutti, cerchio_prima: cerchio } };
+}
+const esitoDi = (g, o) => { const p = P(g); const t = turno(p.cerchio, p.stato, o); return { p: { ...p, scudi_rotti: !!o?.scudiRotti, stato: t.stato, cerchio: t.dopo, esito: t.esito }, d: t.esito.morti.length ? 5000 : 3500 }; };
+const D = (g, x = {}) => ({ ...P(g), turno: 6, cerchio: ids(g).slice(0, 2), duello: { a: g[0].id, b: g[1].id, giro: 1, segnale_at: null, spari: {}, anticipo: null, vincitore: null, perdente: null, per_caso: false, ...x } });
+const V = (g, x = {}) => ({ ...P(g), cerchio: [g[0].id], vincitore: g[0].id, perdenti: ids(g).slice(1), ...x });
+const duello = (g, x) => D(g, { vincitore: g[1].id, perdente: g[0].id, segnale_at: oraServer() - 900, spari: { [g[1].id]: oraServer() - 520, [g[0].id]: oraServer() - 430 }, ...x });
+
+export const PROVE = {
+  lobby: n => base('lobby', 0, G(n)),
+  bere: n => base('lobby', 0, G(n, i => (i % 3 === 1 || n < 3 ? { cuori: 0, deve_bere: true } : {}))),
+  'bere-tutti': n => base('lobby', 0, G(n, i => (i ? { cuori: 0, deve_bere: true } : {}))),
+  raduno: n => base('raduno', 5000, G(n), P(G(n))),
+  scelta: n => base('scelta', 5000, G(n), P(G(n))),
+  'scudi rotti': n => base('scelta', 5000, G(n), P(G(n), { scudi_rotti: true })),
+  esito: n => { const g = G(n), e = esitoDi(g); return base('esito', e.d, g, e.p); },
+  'esito scudi rotti': n => { const g = G(n), e = esitoDi(g, { scudiRotti: true }); return base('esito', e.d, g, e.p); },
+  nullo: n => { const g = G(n), e = esitoDi(g, { nullo: true }); return base('esito', e.d, g, e.p); },
+  sonno: n => { const g = G(n), p = P(g), c = p.cerchio; const m = c.filter((_, i) => i % 4 === 0); return base('esito', 5000, g, { ...p, cerchio: c.filter(x => !m.includes(x)), esito: { azioni: {}, morti: m.map(id => ({ id, uccisori: [], causa: 'sonno' })), nullo: false, cerchio_prima: c } }); },
+  passi: n => base('duello_passi', 8000, G(Math.max(2, n)), D(G(Math.max(2, n)))),
+  'passi di nuovo': n => base('duello_passi', 8000, G(Math.max(2, n)), D(G(Math.max(2, n)), { giro: 2 })),
+  attesa: n => base('duello_attesa', 12000, G(Math.max(2, n)), D(G(Math.max(2, n)), { segnale_at: oraServer() + 3000 })),
+  'duello esito': n => { const g = G(Math.max(2, n)); return base('duello_esito', 5000, g, duello(g)); },
+  anticipo: n => { const g = G(Math.max(2, n)); return base('duello_esito', 5000, g, duello(g, { anticipo: g[0].id, spari: {} })); },
+  caso: n => { const g = G(Math.max(2, n)); return base('duello_esito', 5000, g, duello(g, { per_caso: true, spari: {} })); },
+  vincitore: n => { const g = G(n, i => (i ? { cuori: [2, 1, 2, 0, 1][i % 5] } : {})); return base('vincitore', 6000, g, V(g)); },
+  premio: n => { const g = G(n, i => (i ? {} : { cuori: 2 })); return base('premio', 20000, g, V(g)); },
+  acqua: n => { const g = G(n, i => (i ? {} : { cuori: 3 })); return base('premio_scena', 6500, g, V(g, { premio: { tipo: 'acqua', bersaglio: null } })); },
+  ciabatta: n => { const g = G(Math.max(2, n), i => (i === 1 ? { cuori: 1 } : {})); return base('premio_scena', 6500, g, V(g, { premio: { tipo: 'ruba', bersaglio: g[1].id } })); },
+  'nessun premio': n => { const g = G(n); return base('premio_scena', 3000, g, V(g, { premio: { tipo: 'nessuno', bersaglio: null } })); },
+  pausa: n => ({ ...base('scelta', 5000, G(n), P(G(n)), 1500), pausa: true }),
+};
+
+const palco = $('palco'), suoni = new Suoni(); tastoMusica(suoni);
+if (pulito) $('comandi').remove();
+scalaPalco(palco, { sopra: pulito ? 0 : 52 });
+const regia = new Regia({ palco, codice: 'PROVA', ora: oraServer, foto: () => null, suoni });
+let N = Math.max(0, +(q.get('n') || 8)), scena = q.get('scena') || 'lobby', recita = 0;
+const dormi = ms => new Promise(r => setTimeout(r, ms));
+
+// Una serata intera, senza fine, a velocita' regolabile: ?scena=serata&svelto=4
+async function serata(io) {
+  const k = +(q.get('svelto') || 1); let g = G(N, () => ({ cuori: 3, shot: 0, online: true })), partite = 0;
+  const vivo = () => io === recita, va = async (f, d, p) => { if (!vivo()) throw 0; regia.mostra(base(f, d, g, p)); await dormi(d / k); };
+  while (vivo()) {
+    regia.mostra(base('lobby', 0, g)); await dormi(2500 / k);
+    while (g.some(x => x.deve_bere)) { const x = casa(g.filter(x => x.deve_bere)); g = g.map(y => (y === x ? { ...y, cuori: 3, shot: y.shot + 1, deve_bere: false } : y)); if (!vivo()) return; regia.mostra(base('lobby', 0, g)); await dormi(1300 / k); }
+    await dormi(3500 / k);
+    const p = { ...P(g), n: ++partite, turno: 0 }; for (const id in p.stato) p.stato[id] = { vivo: true, colpi: 0, kill: 0, scelto: false };
+    await va('raduno', 5000, p);
+    while (p.cerchio.length > 2 && p.turno < 60) {
+      p.turno++; delete p.esito; for (const id in p.stato) p.stato[id].scelto = false; await va('scelta', 1500, structuredClone(p));
+      for (const id of p.cerchio) p.stato[id].scelto = true; if (vivo()) regia.mostra({ ...regia.vista, partita: structuredClone(p) }); await dormi(900 / k);
+      const t = turno(p.cerchio, p.stato, { scudiRotti: p.scudi_rotti }); if (!t.dopo.length) continue; p.stato = t.stato; p.cerchio = t.dopo; p.esito = t.esito; await va('esito', t.esito.morti.length ? 5000 : 3500, structuredClone(p));
+    }
+    let vince = p.cerchio[0];
+    if (p.cerchio.length > 1) {
+      const [a, b] = p.cerchio, w = casa([a, b]), l = w === a ? b : a; vince = w; p.duello = { a, b, giro: 1 }; await va('duello_passi', 8000, structuredClone(p));
+      p.duello.segnale_at = oraServer() + 3000 / k; await va('duello_attesa', 4000, structuredClone(p));
+      p.duello = { ...p.duello, vincitore: w, perdente: l, spari: { [w]: p.duello.segnale_at + 310 }, anticipo: Math.random() < .3 ? l : null }; await va('duello_esito', 5000, structuredClone(p));
+    }
+    p.vincitore = vince; p.perdenti = ids(g).filter(x => x !== vince); g = g.map(x => (x.id === vince ? x : { ...x, cuori: Math.max(0, x.cuori - 1), deve_bere: x.cuori <= 1 }));
+    await va('vincitore', 6000, structuredClone(p)); await va('premio', 3000, structuredClone(p));
+    const v = g.find(x => x.id === vince), altri = g.filter(x => x.id !== vince && x.cuori > 0); p.premio = v.cuori < 3 && Math.random() < .5 ? { tipo: 'acqua' } : altri.length ? { tipo: 'ruba', bersaglio: casa(altri).id } : { tipo: 'nessuno' };
+    g = g.map(x => (p.premio.tipo === 'acqua' && x.id === vince ? { ...x, cuori: x.cuori + 1 } : p.premio.tipo === 'ruba' && x.id === p.premio.bersaglio ? { ...x, cuori: x.cuori - 1, deve_bere: x.cuori <= 1 } : x));
+    await va('premio_scena', p.premio.tipo === 'nessuno' ? 3000 : 6500, structuredClone(p));
+  }
+}
+async function arrivi(io) { let g = []; regia.mostra(base('lobby', 0, g)); for (let i = 0; i < N; i++) { await dormi(700); if (io !== recita) return; g = G(i + 1); regia.mostra(base('lobby', 0, g)); } }
+async function bevuta(io) { let g = G(N, i => (i % 3 === 1 ? { cuori: 0, deve_bere: true } : {})); regia.mostra(base('lobby', 0, g)); for (const x of g.filter(x => x.deve_bere)) { await dormi(2200); if (io !== recita) return; g = g.map(y => (y.id === x.id ? { ...y, cuori: 3, shot: y.shot + 1, deve_bere: false } : y)); regia.mostra(base('lobby', 0, g)); } }
+const FILM = { serata, arrivi, bevuta };
+
+function vai() {
+  const io = ++recita; if ($('quanti')) { $('quanti').textContent = N; $('scena').value = scena; }
+  history.replaceState(null, '', `?scena=${encodeURIComponent(scena)}&n=${N}${pulito ? '&pulito' : ''}${q.get('svelto') ? `&svelto=${q.get('svelto')}` : ''}`);
+  regia.chiave = null; if (FILM[scena]) FILM[scena](io).catch(() => {}); else regia.mostra((PROVE[scena] || PROVE.lobby)(/^(lobby|bere)/.test(scena) ? N : Math.max(2, N)));
+}
+if (!pulito) {
+  for (const k of [...Object.keys(PROVE), ...Object.keys(FILM)]) $('scena').add(new Option(k, k));
+  $('scena').onchange = e => { scena = e.target.value; e.target.blur(); vai(); };
+  $('piu').onclick = () => { N++; vai(); }; $('meno').onclick = () => { N = Math.max(0, N - 1); vai(); }; $('rifai').onclick = vai; $('suono').onclick = () => suoni.accendi();
+  addEventListener('keydown', e => { const t = [...$('scena').options].map(o => o.value), i = t.indexOf(scena); if (e.key === 'ArrowDown') scena = t[(i + 1) % t.length]; else if (e.key === 'ArrowUp') scena = t[(i - 1 + t.length) % t.length]; else if (e.key === 'ArrowRight') N++; else if (e.key === 'ArrowLeft') N = Math.max(0, N - 1); else if (e.key !== ' ') return; e.preventDefault(); vai(); });
+}
+vai();
+window.__prova = { regia, suoni, PROVE, base, G, P, vai: (s, n) => { scena = s; N = n; vai(); } };

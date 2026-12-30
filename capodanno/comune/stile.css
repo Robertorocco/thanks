@@ -1,0 +1,15 @@
+@font-face{font-family:'Lilita One';src:url(font/lilita.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;font-weight:700;src:url(font/nunito-700.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;font-weight:900;src:url(font/nunito-900.woff2) format('woff2');font-display:swap}
+:root{
+  --notte:#141a3c; --notte2:#232c63; --notte3:#38468f; --contorno:#0b0f26;
+  --oro:#ffc83d; --oro2:#ff9f1c; --rosso:#ef3e4a; --rosso2:#b51f36; --panna:#fff4dc; --carta:#f3dfb6;
+  --verde:#3ecf8e; --acqua:#4cc9f0; --viola:#8d5bff; --legno:#a5642f; --legno2:#7a4520;
+  --titolo:'Lilita One',system-ui,sans-serif; --testo:Nunito,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--notte);color:var(--panna);font:700 16px/1.35 var(--testo)}
+h1,h2,h3{font-family:var(--titolo);font-weight:400;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
