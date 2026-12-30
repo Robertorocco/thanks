@@ -1,0 +1,42 @@
+// Giocatore automatico per provare TV e telefono da soli: entra, sceglie a caso, spara al duello, prende il premio, beve.
+import { FESTA } from './server.mjs';
+
+const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
+export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = {}) {
+  const chiama = async (nome, dati) => {
+    const r = await fetch(`${url}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dati) });
+    return r.json();
+  };
+  let token = null, ver = null, v = null, fatto = '';
+  for (;;) {
+    try {
+      if (!token) {
+        const r = await chiama('entra', { p_festa: festa, p_id: id, p_segreto: segreto });
+        if (!r.ok) { await pausa(3000); continue; }
+        token = r.token; ver = null;
+      }
+      const r = await chiama('stato', { p_festa: festa, p_token: token, p_ver: ver });
+      if (!r.ok) { if (r.errore === 'token') token = null; await pausa(5000); continue; }
+      if (!r.uguale) { v = r; ver = r.ver; }
+      const p = v.partita, io = p?.stato?.[id], chiave = `${p?.n}/${p?.turno}/${v.fase}/${p?.duello?.giro}`;
+      if (v.giocatori.find((g) => g.id === id)?.deve_bere) { await pausa(4000); await chiama('bevuto', { p_token: token }); }
+      if (!v.pausa && fatto !== chiave) {
+        if (v.fase === 'scelta' && io?.vivo) {
+          fatto = chiave; await pausa(300 + Math.random() * 2500);
+          const spara = io.colpi > 0 && Math.random() < 0.55;
+          await chiama('scegli', { p_token: token, p_turno: p.turno, p_azione: spara ? 'spara' : Math.random() < 0.55 ? 'ricarica' : 'scudo', p_lato: spara ? (Math.random() < 0.5 ? 'sx' : 'dx') : null });
+        } else if (v.fase === 'duello_attesa' && io?.vivo) {
+          fatto = chiave; await pausa(3000 + Math.random() * 6000);
+          await chiama('spara_duello', { p_token: token, p_t: null });
+        } else if (v.fase === 'premio' && p.vincitore === id) {
+          fatto = chiave; await pausa(3000);
+          const altri = v.giocatori.filter((g) => g.id !== id && g.cuori > 0);
+          const ruba = altri.length && Math.random() < 0.6;
+          const x = await chiama('premio', { p_token: token, p_tipo: ruba ? 'ruba' : 'acqua', p_bersaglio: ruba ? altri[Math.floor(Math.random() * altri.length)].id : null });
+          if (!x.ok) fatto = '';
+        }
+      }
+    } catch { /* rete */ }
+    await pausa(ogni);
+  }
+}

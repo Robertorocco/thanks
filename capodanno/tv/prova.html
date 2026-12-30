@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV: prova delle scene</title>
+<link rel="stylesheet" href="../comune/stile.css">
+<link rel="stylesheet" href="tv.css">
+<style>
+#comandi{position:fixed;inset:0 0 auto;z-index:20;height:52px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#0b0f26;font:700 16px Nunito,sans-serif}
+#comandi select,#comandi button,#comandi output{height:36px;padding:0 12px;border-radius:9px;border:0;background:#38468f;color:#fff4dc}
+#comandi output{display:grid;place-items:center;min-width:44px;background:none}
+#comandi button{background:#ffc83d;color:#0b0f26;cursor:pointer}
+#comandi .nota{opacity:.7;margin-left:auto}
+</style>
+</head>
+<body>
+<div id="comandi">
+  <select id="scena" aria-label="Scena"></select>
+  <button id="meno" type="button">−</button><output id="quanti"></output><button id="piu" type="button">+</button>
+  <button id="rifai" type="button">Rifai</button><button id="suono" type="button">Suoni</button>
+  <span class="nota">frecce: scena e giocatori · spazio: rifai · M: musica</span>
+</div>
+<div id="palco"></div>
+<script type="module" src="prova.js"></script>
+</body>
+</html>

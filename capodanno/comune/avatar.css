@@ -1,0 +1,132 @@
+/* Avatar della festa. Figura in un riquadro 2:3 alto --altezza; indicatori sopra e nome sotto sporgono dal riquadro. */
+.av{--h:var(--altezza,300px);position:relative;display:inline-block;flex:none;width:calc(var(--h)*2/3);height:var(--h);
+  font-family:'Lilita One',Nunito,system-ui,sans-serif;font-weight:400;line-height:1;color:#fff4dc;
+  -webkit-user-select:none;user-select:none;pointer-events:none;--b:#0b0f26}
+.av *{box-sizing:border-box}
+.av-specchio,.av-posa,.av-moto,.av-ebbro,.av-loop{position:absolute;inset:0;transform-origin:50% 97%}
+.av-specchio.av-gira{transform:scaleX(-1)}
+.av-specchio{transform-origin:50% 50%}
+.av-posa{transition:transform .32s cubic-bezier(.4,1.3,.6,1)}
+.av-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+.av-ombra{position:absolute;left:14%;right:14%;bottom:-1.5%;height:7%;border-radius:50%;background:rgba(5,8,24,.45)}
+
+/* --- disegno --- */
+.av-svg .av-c{stroke:var(--b);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.av-svg .av-s{stroke:var(--b);stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.av-svg .av-n{fill:none}
+.av-svg .av-osso{fill:none;stroke-linecap:round}
+.av-svg .av-art{transition:transform .24s cubic-bezier(.35,1.45,.6,1)}
+.av-svg .av-testa{transform-origin:100px 166px;transition:transform .24s cubic-bezier(.35,1.45,.6,1)}
+.av-svg .av-viso{opacity:0;transition:opacity .12s}
+.av-svg .av-viso.av-su{opacity:1}
+.av-svg .av-ogg,.av-svg .av-retro,.av-svg .av-croci,.av-svg .av-ube,.av-svg .av-cap{display:none}
+.av.av-o-pd .av-og-pd,.av.av-o-ps .av-og-ps,.av.av-o-scudo .av-og-scudo,.av.av-o-ric .av-og-ric,.av.av-o-acqua .av-og-acqua,.av.av-o-shot .av-og-shot,.av.av-o-ciab .av-og-ciab,
+.av.av-o-stella .av-og-stella,.av.av-o-fond .av-og-fond,.av.av-o-colpo .av-og-colpo,.av.av-o-male .av-og-male,.av.av-o-fiamma-d .av-og-fiamma-d,.av.av-o-fiamma-s .av-og-fiamma-s{display:block}
+.av.av-o-male .av-piede-sano{display:none}
+.av.av-v-retro .av-retro{display:block}
+.av.av-v-retro .av-fronte{display:none}
+.av.av-p-morto .av-croci{display:block}
+.av.av-e1 .av-ube1,.av.av-e2 .av-ube2,.av.av-e3 .av-ube3,.av.av-e4 .av-ube4{display:block}
+.av.av-h-festa .av-cap-festa,.av.av-h-notte .av-cap-notte,.av.av-h-cowboy .av-cap-cowboy,.av.av-h-cravatta .av-cap-cravatta{display:block}
+.av.av-e3 .av-papillon{display:none}
+
+/* --- effetti sopra la figura (html, cosi' li muove la scheda grafica) --- */
+.av-fx{position:absolute;inset:0}
+.av-fx>*{position:absolute;display:none}
+.av-fx svg{display:block;width:100%;height:100%;overflow:visible}
+.av .av-bolla{width:8%;height:5.4%;border-radius:50%;background:rgba(255,232,160,.55);border:calc(var(--h)*.007) solid #fff4dc;opacity:0;animation:av-bolla 2.4s linear infinite}
+.av.av-e2:not(.av-p-morto) .av-bolla{display:block}
+.av .av-spira{width:21%;height:14%;animation:av-gira 1.9s linear infinite}
+.av.av-e3:not(.av-p-morto) .av-spira{display:block}
+.av .av-goccia{width:7%;height:7%;opacity:0;animation:av-goccia 1.3s ease-in infinite}
+.av.av-p-triste .av-goccia,.av.av-p-piede .av-goccia{display:block}
+.av .av-stellina{width:15%;height:10%;animation:av-pulsa .5s ease-in-out infinite alternate}
+.av.av-p-colpito .av-stellina,.av.av-p-piede .av-stellina{display:block}
+.av-zeta{position:absolute;left:74%;top:22%;font-size:calc(var(--h)*.12);color:#fff4dc;-webkit-text-stroke:calc(var(--h)*.022) var(--b);paint-order:stroke fill;opacity:0;display:none;animation:av-zeta 2.7s ease-out infinite}
+.av.av-p-dorme .av-zeta{display:block}
+.av-volo{position:absolute;z-index:5;left:50%;top:50%;width:38%;height:25%;margin:-12.5% 0 0 -19%}
+.av-volo svg{width:100%;height:100%;overflow:visible;display:block}
+
+/* --- movimenti continui --- */
+.av-loop{animation:av-respiro 2.6s ease-in-out infinite;animation-delay:var(--rit,0s)}
+.av.av-p-morto .av-loop,.av.av-v-ferma .av-loop,.av.av-p-scudo .av-loop{animation:none}
+.av.av-p-cammina .av-loop{animation:av-passo .5s ease-in-out infinite}
+.av.av-p-cammina .av-osc-gd{animation:av-gamba 1s ease-in-out infinite;transform-origin:113px 240px}
+.av.av-p-cammina .av-osc-gs{animation:av-gamba 1s ease-in-out -.5s infinite;transform-origin:87px 240px}
+.av.av-p-cammina .av-osc-bd{animation:av-braccio 1s ease-in-out -.5s infinite;transform-origin:131px 190px}
+.av.av-p-cammina .av-osc-bs{animation:av-braccio 1s ease-in-out infinite;transform-origin:69px 190px}
+.av.av-p-esulta .av-loop{animation:av-salto .62s cubic-bezier(.3,0,.4,1) infinite}
+.av.av-p-esulta .av-osc-bd,.av.av-p-esulta .av-osc-bs{animation:av-sventola .31s ease-in-out infinite alternate;transform-origin:131px 190px}
+.av.av-p-esulta .av-osc-bs{animation-name:av-sventola2;transform-origin:69px 190px}
+.av.av-p-triste .av-loop{animation:av-sospiro 2.2s ease-in-out infinite}
+.av.av-p-dorme .av-loop{animation:av-dorme 3.2s ease-in-out infinite}
+.av.av-p-piede .av-loop{animation:av-saltella .46s ease-in-out infinite}
+.av.av-p-ricarica .av-osc-bd{animation:av-infila .55s ease-in-out infinite}
+.av.av-p-ricarica .av-tamburo{animation:av-scatto 3.3s linear infinite;transform-origin:98px 222px}
+.av.av-p-fondina .av-osc-bd{animation:av-dita .28s ease-in-out infinite alternate;transform-origin:131px 190px}
+.av.av-p-beve-acqua .av-osc-testa,.av.av-p-beve-shot .av-osc-testa{animation:av-gola .4s ease-in-out infinite alternate;transform-origin:100px 166px}
+.av.av-e2:not(.av-p-morto) .av-ebbro{animation:av-dondola 2.6s ease-in-out infinite;animation-delay:var(--rit,0s)}
+.av.av-e4:not(.av-p-morto) .av-ebbro{animation:av-barcolla 3.1s ease-in-out infinite;animation-delay:var(--rit,0s)}
+
+@keyframes av-respiro{50%{transform:scale(1.015,.975)}}
+@keyframes av-passo{50%{transform:translateY(-3.2%) rotate(1.5deg)}}
+@keyframes av-gamba{0%,100%{transform:rotate(-27deg)}50%{transform:rotate(27deg)}}
+@keyframes av-braccio{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
+@keyframes av-salto{0%,100%{transform:scale(1.05,.93)}50%{transform:translateY(-9%) scale(.97,1.04)}}
+@keyframes av-sventola{to{transform:rotate(16deg)}}
+@keyframes av-sventola2{to{transform:rotate(-16deg)}}
+@keyframes av-sospiro{50%{transform:scale(1.03,.95)}}
+@keyframes av-dorme{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(4deg) scale(1.03,.95)}}
+@keyframes av-saltella{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-5%) rotate(-7deg)}}
+@keyframes av-infila{0%,100%{transform:translateY(-5px)}50%{transform:translateY(7px)}}
+@keyframes av-scatto{to{transform:rotate(360deg)}}
+@keyframes av-dita{to{transform:rotate(-5deg)}}
+@keyframes av-gola{to{transform:rotate(3deg)}}
+@keyframes av-dondola{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes av-barcolla{0%,100%{transform:translateX(-7%) rotate(-9deg)}22%{transform:translateX(2%) rotate(5deg)}48%{transform:translateX(8%) rotate(10deg)}72%{transform:translateX(0) rotate(-4deg)}}
+@keyframes av-bolla{0%{transform:translate(0,60%) scale(.4);opacity:0}20%{opacity:1}75%{opacity:1}100%{transform:translate(50%,-420%) scale(1.15);opacity:0}}
+@keyframes av-gira{to{transform:rotate(360deg)}}
+@keyframes av-goccia{0%{transform:scale(.3);opacity:0}20%{opacity:1;transform:scale(1)}100%{transform:translateY(260%);opacity:0}}
+@keyframes av-pulsa{from{transform:scale(.7) rotate(-12deg)}to{transform:scale(1.15) rotate(14deg)}}
+@keyframes av-zeta{0%{transform:translate(-20%,40%) scale(.4);opacity:0}25%{opacity:1}100%{transform:translate(110%,-190%) scale(1.25);opacity:0}}
+
+/* --- sopra la testa --- */
+.av-sopra{position:absolute;z-index:3;left:50%;bottom:97%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.14em;
+  font-size:max(15px,calc(var(--h)*.105));white-space:nowrap;transition:transform .3s}
+.av.av-p-morto .av-sopra{transform:translate(-50%,calc(var(--h)*.47))}
+.av-riga{display:flex;align-items:center;justify-content:center;gap:.16em}
+.av-riga:empty,.av-riga.av-vuota,.av-sopra [hidden]{display:none}
+.av-cuori{display:flex;gap:.02em}
+.av-cuori svg{width:1.02em;height:.94em;display:block;overflow:visible}
+.av-cuori path{fill:#ef3e4a;stroke:#0b0f26;stroke-width:3.2;paint-order:stroke}
+.av-cuori .av-luce{fill:#ffb3b0;stroke:none}
+.av-cuori .av-no path{fill:#8b95c2}
+.av-cuori .av-no .av-luce{display:none}
+.av-cuori svg.av-salta{animation:av-cuore .5s ease-out}
+@keyframes av-cuore{40%{transform:scale(1.7)}}
+.av-gettone{display:flex;align-items:center;gap:.14em;height:1.22em;padding:0 .3em 0 .2em;border-radius:.62em;background:#fff4dc;color:#0b0f26;border:max(2px,.09em) solid #0b0f26}
+.av-gettone svg{height:.94em;width:auto;display:block}
+.av-gettone.av-oro{background:#ffc83d}
+.av-gettone.av-rosso{background:#ef3e4a;color:#fff}
+.av-gettone.av-zero{background:#9aa3c9}
+.av-gettone.av-salta{animation:av-cuore .4s ease-out}
+
+.av-nome{position:absolute;z-index:3;left:50%;top:101%;transform:translateX(-50%);max-width:calc(var(--h)*.98);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding:.1em .3em;font-size:max(14px,calc(var(--h)*.1));color:#fff4dc;-webkit-text-stroke:.24em #0b0f26;paint-order:stroke fill;text-align:center}
+.av-segno{position:absolute;z-index:4;right:0;top:36%;width:max(20px,calc(var(--h)*.15));height:max(20px,calc(var(--h)*.15));display:none}
+.av-segno svg{width:100%;height:100%;overflow:visible;display:block}
+.av-ok{right:auto;left:-2%}
+.av.av-scelto .av-ok{display:block;animation:av-compare .3s cubic-bezier(.3,1.7,.6,1)}
+.av.av-spento .av-fili{display:block;animation:av-lampeggia 1.2s ease-in-out infinite alternate}
+.av.av-spento .av-specchio{opacity:.5}
+@keyframes av-compare{from{transform:scale(0) rotate(-40deg)}}
+@keyframes av-lampeggia{to{opacity:.35}}
+.av-aura{position:absolute;left:-16%;right:-16%;bottom:-7%;height:19%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,200,61,.95),rgba(255,159,28,.55) 60%,rgba(255,159,28,0));display:none;animation:av-aura .8s ease-in-out infinite alternate}
+.av.av-evidenzia .av-aura{display:block}
+.av.av-evidenzia .av-nome{color:#ffc83d}
+@keyframes av-aura{from{transform:scale(.88);opacity:.7}to{transform:scale(1.08)}}
+
+@media (prefers-reduced-motion:reduce){
+  .av *{animation:none!important;transition:none!important}
+  .av .av-bolla,.av .av-goccia,.av-zeta{opacity:1}
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Prova avatar</title>
+<link rel="stylesheet" href="../comune/stile.css">
+<style>
+body{height:auto;padding:20px;background:#232c63}h2{margin:34px 0 10px}
+.griglia{display:flex;flex-wrap:wrap;gap:58px 46px;--altezza:190px;padding:46px 30px 30px}
+.cella{text-align:center}.cella small{display:block;margin-top:22px;font-size:13px}
+#folla{gap:78px 44px;--altezza:120px;max-width:1500px}
+#fps{position:fixed;right:10px;top:10px;background:#0b0f26;padding:6px 12px;border-radius:12px;z-index:9}
+#anim{display:flex;flex-wrap:wrap;gap:8px}#anim button{padding:10px 14px;border-radius:12px;border:3px solid #0b0f26;background:#ffc83d;color:#0b0f26;font-weight:900}
+</style></head><body>
+<div id="fps"></div><h1>Prova avatar</h1>
+<h2>Animazioni</h2><div id="anim"></div><div class="griglia" id="attori" style="--altezza:300px"></div>
+<h2>16 insieme</h2><div class="griglia" id="folla"></div>
+<h2>Pose</h2><div class="griglia" id="pose"></div>
+<h2>Ubriachezza</h2><div class="griglia" id="ebbri"></div>
+<h2>Stati</h2><div class="griglia" id="stati"></div>
+<script type="module">
+import { creaAvatar, NOMI_POSE, NOMI_ANIMAZIONI } from '../comune/avatar.js';
+const $ = s => document.querySelector(s);
+// volti disegnati al volo, per non tenere foto di persone nel progetto
+function volto(i, umore) {
+  const k = document.createElement('canvas'); k.width = k.height = 480; const x = k.getContext('2d');
+  const pelle = ['#f3c7a2', '#d99a6c', '#8f5a3a', '#f8d8bd'][i % 4], cap = ['#2b1a12', '#8a4a1c', '#e0b04a', '#111', '#8d8d95'][i % 5];
+  x.fillStyle = ['#88a', '#7a9', '#a87', '#99b'][i % 4]; x.fillRect(0, 0, 480, 480);
+  x.fillStyle = cap; x.beginPath(); x.ellipse(240, 200, 200, 210, 0, 0, 7); x.fill();
+  x.fillStyle = pelle; x.beginPath(); x.ellipse(240, 270, 165, 200, 0, 0, 7); x.fill();
+  x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(240 + s * 72, 230, 32, 20, 0, 0, 7); x.fill(); }
+  x.fillStyle = '#321'; for (const s of [-1, 1]) { x.beginPath(); x.arc(240 + s * 72, 230, 14, 0, 7); x.fill(); }
+  x.lineWidth = 12; x.strokeStyle = cap; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(240 + s * 110, 190); x.lineTo(240 + s * 40, umore === 'triste' ? 165 : 185); x.stroke(); }
+  x.strokeStyle = 'rgba(80,30,10,.5)'; x.beginPath(); x.moveTo(245, 240); x.quadraticCurveTo(275, 305, 235, 305); x.stroke();
+  x.strokeStyle = '#a03030'; x.lineWidth = 16; x.beginPath();
+  if (umore === 'triste') { x.moveTo(180, 385); x.quadraticCurveTo(240, 330, 300, 385); } else if (umore === 'felice') { x.moveTo(160, 340); x.quadraticCurveTo(240, 440, 320, 340); x.closePath(); x.fillStyle = '#fff'; x.fill(); } else { x.moveTo(185, 360); x.quadraticCurveTo(240, 380, 295, 360); }
+  x.stroke(); return k.toDataURL('image/jpeg', .8);
+}
+const foto = i => ({ normale: volto(i, 'normale'), triste: volto(i, 'triste'), felice: volto(i, 'felice') });
+const F = Array.from({ length: 10 }, (_, i) => foto(i));
+const nomi = ['Ciro', 'Assunta', 'Gennaro', 'Mariarosaria', 'Pasquale', 'Titti', 'Peppe', 'Nunzia', 'Tonino', 'Carmela', 'Sasà', 'Imma', 'Vincenzo', 'Rosa', 'Lello', 'Concetta'];
+let n = 0;
+const nuovo = (dove, extra = {}, testo) => {
+  const i = n++, a = creaAvatar({ id: 'prova' + i, nick: nomi[i % 16], sesso: i % 2 ? 'f' : 'm', foto: F[i % 10], ...extra });
+  const c = document.createElement('div'); c.className = 'cella'; c.append(a.el);
+  if (testo) { const s = document.createElement('small'); s.textContent = testo; c.append(s); }
+  $(dove).append(c); a.aggiorna(extra); return a;
+};
+const attori = [nuovo('#attori', { nome: true, cuori: 2, contaShot: true, shot: 0 }), nuovo('#attori', { nome: true, cuori: 3, contaShot: true, shot: 3, colpi: 2, kill: 1 }), nuovo('#attori', { foto: null, nome: true }), nuovo('#attori', { foto: null, umore: 'felice', specchio: true, nome: true })];
+for (const q of NOMI_ANIMAZIONI) { const b = document.createElement('button'); b.textContent = q; b.onclick = () => attori.forEach(a => a.anima(q)); $('#anim').append(b); }
+{ const b = document.createElement('button'); b.textContent = 'in piedi'; b.onclick = () => attori.forEach(a => a.posa('fermo')); $('#anim').append(b); }
+const folla = Array.from({ length: 16 }, (_, i) => nuovo('#folla', { nome: true, cuori: i % 4, contaShot: true, shot: i % 11, colpi: i % 7, kill: i % 5, posa: ['cammina', 'esulta', 'ricarica', 'fermo'][i % 4], online: i !== 7, scelto: i % 3 === 0 }));
+for (const s of ['m', 'f']) for (const p of NOMI_POSE) nuovo('#pose', { posa: p, sesso: s }, p);
+for (const s of ['m', 'f']) for (const l of [0, 2, 4, 6, 8]) nuovo('#ebbri', { shot: l, sesso: s, contaShot: true, cuori: 3 }, 'shot ' + l);
+nuovo('#stati', { evidenzia: true, nome: true }, 'evidenzia'); nuovo('#stati', { online: false, nome: true }, 'offline'); nuovo('#stati', { scelto: true, nome: true }, 'scelto');
+nuovo('#stati', { scudo: true, nome: true }, 'scudo:true'); nuovo('#stati', { specchio: true, nome: true, posa: 'mira-dx' }, 'mira-dx specchio'); nuovo('#stati', { specchio: true, nome: true, posa: 'dorme' }, 'dorme specchio');
+nuovo('#stati', { cappello: 'cowboy', posa: 'cammina' }, 'cowboy'); nuovo('#stati', { nick: 'NomeLunghissimoDavvero', nome: true }, 'nome lungo');
+window.prova = { attori, folla, creaAvatar, F };
+let q = 0, t = performance.now(); (function g(a) { q++; if (a - t > 1000) { $('#fps').textContent = `${Math.round(q * 1000 / (a - t))} fps`; q = 0; t = a; } requestAnimationFrame(g); })(t);
+</script></body></html>
