@@ -2,12 +2,12 @@
 import { Persone } from './persone.js';
 import { Particelle } from './effetti.js';
 import { Copione } from './copione.js';
-import { salotto, divano, terrazza, west, palcoscenico, OGGETTI } from './fondali.js';
+import { salotto, divano, terrazza, west, palcoscenico, cenone, OGGETTI } from './fondali.js';
 import { SCENE } from './scene.js';
 import { qrcode } from '../comune/qrcode.mjs';
 
-const FONDALE = { lobby: 'salotto', raduno: 'terrazza', scelta: 'terrazza', esito: 'terrazza', duello_passi: 'west', duello_attesa: 'west', duello_esito: 'west', vincitore: 'palco', premio: 'palco', premio_scena: 'palco' };
-const BRANO = { lobby: 'lobby', raduno: 'teso', scelta: 'teso', esito: 'teso', duello_passi: 'west' };
+const FONDALE = { squadre: 'cenone', fune_via: 'cenone', fune: 'cenone', fune_esito: 'cenone', lobby: 'salotto', raduno: 'terrazza', scelta: 'terrazza', esito: 'terrazza', duello_passi: 'west', duello_attesa: 'west', duello_esito: 'west', vincitore: 'palco', premio: 'palco', premio_scena: 'palco' };
+const BRANO = { lobby: 'lobby', squadre: 'lobby', raduno: 'teso', scelta: 'teso', esito: 'teso', duello_passi: 'west' };
 export const div = (cls, testo) => { const d = document.createElement('div'); d.className = cls; if (testo != null) d.textContent = testo; return d; };
 export const oggetto = (nome, cls = '') => { const d = div(`ogg ${cls}`); d.innerHTML = OGGETTI[nome](); return d; };
 
@@ -46,7 +46,7 @@ export class Regia {
     if (this._fondale === nome) return; this._fondale = nome;
     if (!this.fondali[nome]) {
       const f = div(`fondale ${nome}`);
-      f.innerHTML = { salotto, terrazza, west, palco: palcoscenico }[nome]();
+      f.innerHTML = { salotto, terrazza, west, palco: palcoscenico, cenone }[nome]();
       if (nome === 'salotto') f.append(this.qr());
       this.strati.sfondo.append(f); this.fondali[nome] = f;
       if (nome === 'salotto') { this.sofa = div('sofa'); this.sofa.innerHTML = divano(); this.strati.persone.append(this.sofa); }
@@ -83,7 +83,8 @@ export class Regia {
     this.spiaPausa.classList.toggle('su', !!v.pausa);
     const eraPausa = this.pausa; this.pausa = !!v.pausa;
 
-    const chiave = [v.fase, pt?.n ?? '', v.fase === 'scelta' || v.fase === 'esito' ? pt?.turno : '', v.fase.startsWith('duello') ? pt?.duello?.giro : ''].join('|');
+    if (this.pausa || !['fune_via', 'fune'].includes(v.fase)) this.suoni.fermaFune();
+    const chiave = [v.fase, pt?.n ?? '', v.fase === 'scelta' || v.fase === 'esito' ? pt?.turno : '', v.fase.startsWith('duello') ? pt?.duello?.giro : v.fase.startsWith('fune') ? pt?.fune?.manche : ''].join('|');
     let nuova = chiave !== this.chiave;
     if (!nuova && this.copione && v.fase !== 'lobby') {
       const salto = v.fase_inizio - this.copione.inizio;     // dopo una pausa la fase puo' essere slittata o ripartita
@@ -109,5 +110,5 @@ export class Regia {
     c.passo();
   }
   scossa() { const p = this.palco; p.classList.remove('scossa'); void p.offsetWidth; p.classList.add('scossa'); }
-  chiudi() { this._vivo = false; cancelAnimationFrame(this._raf); clearInterval(this._lento); this.copione?.chiudi(); }
+  chiudi() { this._vivo = false; cancelAnimationFrame(this._raf); clearInterval(this._lento); this.copione?.chiudi(); this.suoni.fermaFune(); }
 }

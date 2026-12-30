@@ -130,3 +130,15 @@ MAI inserire nick con innerHTML: sempre `textContent`.
 - TV: `tv/*`
 - TELEFONO: `index.html`, `telefono/*` (compresi i controlli host)
 Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale. Nessun agente fa commit o push. Il resto del repo non si tocca.
+
+## Tiro alla fune (gioco `fune`)
+- `host avvia {gioco:'fune'}` (dai 2 in su). Due squadre a caso e pari (se sono dispari, una ha uno in piu'), fisse per tutta la partita: `partita.squadre = {a:[id] Pandoro, b:[id] Panettone}`. Al meglio di tre manche.
+- Fasi: `squadre` 7000 -> `fune_via` 4500 -> `fune` (al massimo 120000, di solito circa un minuto) -> `fune_esito` 7000 -> altra `fune_via`, oppure `vincitore` -> `premio` -> `premio_scena` -> `lobby`.
+- `partita.fune = {manche, vinte:{a,b}, brano 0..9, seme, pos, tiri:{id:[punti, scivoli]}, vince}`. `pos` = +1 vince a, -1 vince b. Solo durante `fune`, a ciascuno: `partita.mio_tiro = {p,t,s}`.
+- Melodia e tamburo: `comune/melodie.js`. Dallo stesso `(brano, seme)` TV e telefoni ricavano lo stesso spartito, agganciato a `fase_inizio`. Melodia nuova ogni manche, senza ripetizioni finche' non sono uscite tutte e dieci (`config.brani`); a fine giro ricomincia da capo, con colpi di tamburo diversi.
+- Punti: `comune/contapunti.js`, sul telefono. Entro 55 ms 1 punto, 105 0,6, 165 0,25; fuori tempo -0,5; di troppo -0,4; tocco durante "Molla!" -1,5. Il ritardo di TV e casse si misura da solo e resta in memoria.
+- RPC `tira(p_token, p_manche, p_punti, p_tocchi, p_scivoli)`: totali della manche, ogni 600 ms; `p_manche` = `n.manche.seme`. Ripetibile; vale il messaggio con piu' tocchi.
+- `pos` = differenza fra le medie delle squadre (solo chi e' in linea e ha toccato), divisa per una soglia che dopo 45 s si stringe. Prima di 15 s non si vince. Allo scadere vince chi e' avanti. Se non tira nessuno, la partita si annulla.
+- Cuori: tutti i perdenti ne perdono uno (l'opzione "solo il primo eliminato" qui non vale). Premio al piu' preciso della squadra che vince; la ciabatta va solo a un avversario.
+- Pausa durante `fune`: alla ripresa la manche ricomincia. Chi esce lascia la squadra; squadra vuota = vincono gli altri.
+- Prove: `test/punti.test.mjs`, `test/melodie.test.mjs`; scene finte in `tv/prova.html` (`fune`, `tiro`, ...).

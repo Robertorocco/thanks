@@ -3,7 +3,7 @@ import { chiama, memoria, CODICE_FESTA } from '../comune/api.js';
 import { h, testo, lista, vibra, faccia, foto, cuori, tasto, unaVolta } from './util.js';
 import { icona } from './icone.js';
 
-const FASI = { lobby: 'Lobby', raduno: 'Si comincia', scelta: 'Scelta', esito: 'Spari', duello_passi: 'Duello', duello_attesa: 'Duello', duello_esito: 'Duello', vincitore: 'Vincitore', premio: 'Premio', premio_scena: 'Premio' };
+const FASI = { lobby: 'Lobby', raduno: 'Si comincia', scelta: 'Scelta', esito: 'Spari', duello_passi: 'Duello', duello_attesa: 'Duello', duello_esito: 'Duello', vincitore: 'Vincitore', premio: 'Premio', premio_scena: 'Premio', squadre: 'Squadre', fune_via: 'Tiro alla fune', fune: 'Tiro alla fune', fune_esito: 'Tiro alla fune' };
 
 export function creaHost(ctx) {
   let chiave = memoria.leggi('host'), dentro = false, v = null, scheda = 'gioco', aperto = false, timerFoto = 0;
@@ -76,7 +76,7 @@ export function creaHost(ctx) {
 
   // ---------------------------------------------------------------- gioco
   const avvisi = h('p', { class: 'nota' });
-  const avviaGioco = unaVolta(async () => {
+  const avviaGioco = gioco => unaVolta(async () => {
     if (!v) return;
     const bere = v.giocatori.filter(g => g.deve_bere);
     let forza = false;
@@ -86,7 +86,7 @@ export function creaHost(ctx) {
       if (!scelta) return;
       if (scelta === 'bevuti') { if (!(await cmd('bevuto_tutti'))?.ok) return; } else forza = true;
     }
-    const r = await cmd('avvia', { gioco: '007', forza });
+    const r = await cmd('avvia', { gioco, forza });
     if (r?.ok) { vibra([40, 40, 80]); mostra(false); }
   });
   function scegliFra(titolo, dettaglio, voci) {
@@ -96,9 +96,10 @@ export function creaHost(ctx) {
       ctx.conferma({ nomeIcona: 'shot', titolo, dettaglio, extra, no: 'Annulla' }).then(() => ok(scelto));
     });
   }
-  const carta007 = h('button', { class: 'carta-gioco c007', onclick: avviaGioco }, icona('pistola'), h('b', {}, '007'), h('span', {}, 'Gioca'));
+  const carta007 = h('button', { class: 'carta-gioco c007', onclick: avviaGioco('007') }, icona('pistola'), h('b', {}, '007'), h('span', {}, 'Gioca'));
+  const cartaFune = h('button', { class: 'carta-gioco cfune', onclick: avviaGioco('fune') }, icona('fune'), h('b', {}, 'Fune'), h('span', {}, 'Gioca'));
   const presto = ic => h('div', { class: 'carta-gioco presto' }, icona(ic), h('b', {}, '?'), h('span', {}, 'Presto'));
-  const inLobby = h('div', {}, avvisi, h('div', { class: 'carte-gioco' }, carta007, presto('dado'), presto('carta')));
+  const inLobby = h('div', {}, avvisi, h('div', { class: 'carte-gioco' }, carta007, cartaFune, presto('carta')));
   const bPausa = tasto('pausa', 'Pausa', unaVolta(() => cmd(v?.pausa ? 'riprendi' : 'pausa')), 'largo oro');
   const bSalta = tasto('salta', 'Salta fase', unaVolta(() => cmd('salta')), 'largo');
   const bAnnulla = tasto('no', 'Annulla partita', unaVolta(async () => {
@@ -146,7 +147,7 @@ export function creaHost(ctx) {
       el.classList.toggle('assente', !x.online); el.classList.toggle('beve', !!x.deve_bere);
       c.metti(vale(x, 'cuori')); testo(s.lastChild, vale(x, 'shot')); testo(cc.n, vale(x, 'cuori')); testo(cs.n, vale(x, 'shot'));
       sotto.hidden = espanso !== id; bevuto.hidden = !x.deve_bere;
-      elimina.disabled = !v.partita?.cerchio?.includes(id) || !['raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa'].includes(v.fase);
+      elimina.disabled = !v.partita?.cerchio?.includes(id) || !['raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito'].includes(v.fase);
     };
     return el;
   }

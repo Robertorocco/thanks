@@ -58,6 +58,11 @@ const POSE = {
   colpito: { d: [[176, 160], -1], s: [[24, 164], 1], v: 'triste', testa: 15, gd: -20, gs: 6 },
   piede: { d: [[150, 236], -1, 62], s: [[40, 160], 1], o: 'pd male', v: 'triste', testa: -7, gd: -34 },
   dorme: { d: [[137, 245], -1], s: [[63, 245], 1], testa: 17, cap: 'notte' },
+  // tiro alla fune: mani sulla corda dopo che la figura si e' inclinata di 12 gradi all'indietro; "alto" = fila davanti
+  'tira-dx': { d: [[176, 219], -1], s: [[118, 207], 1], testa: -4, gd: -22, gs: -6 },
+  'tira-sx': { s: [[24, 219], 1], d: [[82, 207], -1], testa: 4, gs: 22, gd: 6 },
+  'tira-dx-alto': { d: [[176, 191], -1], s: [[118, 178], 1], testa: -4, gd: -22, gs: -6 },
+  'tira-sx-alto': { s: [[24, 191], 1], d: [[82, 178], -1], testa: 4, gs: 22, gd: 6 },
   // fotogrammi interni delle animazioni
   _tiro: { d: [[186, 196], -1, 80], s: [[52, 236], 1], testa: 8, gd: -20, gs: 16, v: 'felice' },
   _carica: { d: [[150, 135], -1, -10], s: [[34, 200], 1], o: 'ciab', testa: -13, gd: -8, gs: 16, v: 'felice' },

@@ -128,7 +128,7 @@ test('valori ostili ovunque: mai un errore SQL', async () => {
       if (['nascondi', 'cuori', 'shot'].includes(az)) await host(az, { id: g.id, valore: b });
     }
   }
-  for (const n of ['lista_avatar', 'foto', 'entra', 'stato', 'crea_avatar', 'host', 'esci', 'scegli', 'spara_duello', 'premio', 'bevuto']) await rpc(n, {});
+  for (const n of ['lista_avatar', 'foto', 'entra', 'stato', 'crea_avatar', 'host', 'esci', 'scegli', 'spara_duello', 'premio', 'bevuto', 'tira']) await rpc(n, {});
   assert.equal((await srv.sql('select count(*)::int n from capodanno.errori'))[0].n, 0);
 });
 
@@ -139,7 +139,7 @@ test('permessi: anon vede solo le RPC del contratto', async () => {
     or has_table_privilege('anon', oid, 'select,insert,update,delete') or has_table_privilege('authenticated', oid, 'select,insert,update,delete'))`), []);
   assert.equal((await srv.sql(`select has_schema_privilege('anon', 'capodanno', 'usage') u`))[0].u, false);
   const f = await srv.sql(`select proname n, prosecdef d, proconfig c from pg_proc where pronamespace = 'public'::regnamespace order by 1`);
-  assert.deepEqual(f.map((x) => x.n), ['bevuto', 'crea_avatar', 'entra', 'esci', 'foto', 'host', 'lista_avatar', 'premio', 'scegli', 'spara_duello', 'stato']);
+  assert.deepEqual(f.map((x) => x.n), ['bevuto', 'crea_avatar', 'entra', 'esci', 'foto', 'host', 'lista_avatar', 'premio', 'scegli', 'spara_duello', 'stato', 'tira']);
   for (const x of f) { assert.ok(x.d); assert.deepEqual(x.c, ['search_path=""']); }
 });
 
@@ -533,6 +533,90 @@ test('nuova serata: lobby vuota, avatar conservati', async () => {
   const l = await gente(3); await inizia(l); await host('shot', { id: l[0].id, valore: 5 }); const prima = (await stato()).ver; si(await host('nuova_serata')); const v = await stato();
   assert.ok(v.ver > prima); assert.deepEqual([v.fase, v.giocatori.length, v.partita], ['lobby', 0, null]); no(await stato(l[0]), 'token');
   assert.deepEqual((await host('elenco')).avatar.map((a) => [a.cuori, a.shot, a.in_lobby]), [[3, 0, false], [3, 0, false], [3, 0, false]]);
+});
+
+// ---------------------------------------------------------------- tiro alla fune
+const chiave = (v) => `${v.partita.n}.${v.partita.fune.manche}.${v.partita.fune.seme}`;
+const tira = (g, v, p, t = 20, s = 0) => rpc('tira', { p_token: g.token, p_manche: chiave(v), p_punti: p, p_tocchi: t, p_scivoli: s });
+async function fune(l) { // fino alla prima manche; a e b = giocatori delle due squadre
+  si(await host('avvia', { gioco: 'fune' })); let v = await stato(); assert.equal(v.fase, 'squadre');
+  const a = v.partita.squadre.a.map((id) => trova(l, id)), b = v.partita.squadre.b.map((id) => trova(l, id));
+  await avanti(); v = await avanti(); assert.equal(v.fase, 'fune'); return { v, a, b };
+}
+async function manche(a, b, vince = 'a') { // la squadra `vince` tira meglio
+  let v = await stato(); while (v.fase !== 'fune') v = await avanti();
+  await passa(20000); v = await stato();
+  for (const g of a) await tira(g, v, vince === 'a' ? 20 : 1); for (const g of b) await tira(g, v, vince === 'b' ? 20 : 1);
+  return stato();
+}
+
+test('fune: squadre a caso e pari, melodie tutte diverse per dieci manche, seme nuovo', async () => {
+  const l = await gente(7), viste = new Set(), brani = [], semi = new Set();
+  await srv.sql("update capodanno.config set brani = '{}'");
+  for (let k = 0; k < 10; k++) {
+    si(await host('avvia', { gioco: 'fune' })); let v = await stato(); const { a, b } = v.partita.squadre;
+    assert.equal(Math.abs(a.length - b.length), 1); assert.equal(new Set([...a, ...b]).size, 7); viste.add([...a].sort().join());
+    assert.deepEqual([...v.partita.cerchio].sort(), [...a, ...b].sort()); assert.equal('_' in v.partita, false);
+    v = await avanti(); assert.equal(v.fase, 'fune_via'); brani.push(v.partita.fune.brano); semi.add(v.partita.fune.seme); si(await host('annulla'));
+  }
+  assert.ok(viste.size > 5); assert.equal(new Set(brani).size, 10); assert.equal(semi.size, 10);
+  si(await host('avvia', { gioco: 'fune' })); const v = await avanti(); assert.notEqual(v.partita.fune.brano, brani.at(-1));
+});
+test('fune: al meglio di tre, cuori ai perdenti, premio al piu\' preciso, ruba solo agli avversari', async () => {
+  const l = await gente(5); const { a, b } = await fune(l);
+  let v = await manche(a, b, 'a'); assert.equal(v.fase, 'fune_esito'); assert.equal(v.partita.fune.vince, 'a'); assert.deepEqual(v.partita.fune.vinte, { a: 1, b: 0 });
+  v = await manche(a, b, 'b'); assert.deepEqual(v.partita.fune.vinte, { a: 1, b: 1 }); assert.equal(v.partita.fune.vince, 'b');
+  v = await avanti(); assert.equal(v.partita.fune.manche, 3); assert.equal(v.partita.fune.pos, 0); v = await avanti();
+  await passa(20000); v = await stato(); await tira(a[1], v, 15); await tira(a[0], v, 30); v = await stato();
+  assert.equal(v.fase, 'fune_esito'); v = await avanti(); assert.equal(v.fase, 'vincitore');
+  assert.ok(a.some((g) => g.id === v.partita.vincitore)); assert.deepEqual([...v.partita.perdenti].sort(), b.map((g) => g.id).sort());
+  for (const g of a) assert.equal(cuori(v, g), 3); for (const g of b) assert.equal(cuori(v, g), 2);
+  const re = trova(l, v.partita.vincitore), amico = a.find((g) => g !== re); v = await avanti(); assert.equal(v.fase, 'premio');
+  no(await rpc('premio', { p_token: re.token, p_tipo: 'ruba', p_bersaglio: amico.id }), 'bersaglio');
+  si(await rpc('premio', { p_token: re.token, p_tipo: 'ruba', p_bersaglio: b[0].id })); v = await stato(); assert.equal(cuori(v, b[0]), 1);
+  v = await avanti(); assert.equal(v.fase, 'lobby');
+});
+test('fune: il premio va a chi ha fatto piu\' punti in tutta la partita', async () => {
+  const l = await gente(4); const { a, b } = await fune(l);
+  for (let k = 0; k < 2; k++) { let v = await stato(); while (v.fase !== 'fune') v = await avanti(); await passa(20000); v = await stato(); await tira(b[0], v, 1); await tira(a[0], v, 8); await tira(a[1], v, 40); v = await stato(); assert.equal(v.fase, 'fune_esito'); }
+  assert.equal((await avanti()).partita.vincitore, a[1].id);
+});
+test('fune: messaggi vecchi, di un\'altra manche, assurdi, da estranei', async () => {
+  const l = await gente(4); const { v, a, b } = await fune(l); await passa(5000);
+  si(await tira(a[0], v, 3, 10)); si(await tira(a[0], v, 1, 4)); await passa(1000); si(await tira(b[0], v, 1, 1));
+  assert.equal((await stato(a[0])).partita.mio_tiro.p, 3); assert.equal('mio_tiro' in (await stato()).partita && (await stato()).partita.mio_tiro, null);
+  no(await rpc('tira', { p_token: a[0].token, p_manche: '1.9.9', p_punti: 5, p_tocchi: 50, p_scivoli: 0 }), 'fase');
+  for (const x of ['1e9', 'NaN', null, '', {}, '9'.repeat(400)]) no(await rpc('tira', { p_token: a[0].token, p_manche: chiave(v), p_punti: x, p_tocchi: 50, p_scivoli: 0 }), 'dati');
+  si(await tira(a[1], v, 99999, 60)); assert.ok((await stato(a[1])).partita.mio_tiro.p < 40);
+  const nuovo = await entra({ ...si(await crea('Tardi')) }); no(await tira(nuovo, v, 5), 'fase'); no(await tira({ token: 'x' }, v, 5), 'token');
+  assert.equal((await stato()).fase, 'fune');   // prima dei 15 s non si vince
+});
+test('fune: la media conta, non il numero; scollegati e fermi non pesano', async () => {
+  const l = await gente(5); const { a, b } = await fune(l), [pochi, tanti] = a.length < b.length ? [a, b] : [b, a];
+  await passa(6000); let v = await stato();
+  for (const g of l) si(await tira(g, v, 6)); await new Promise((r) => setTimeout(r, 400)); si(await tira(l[0], v, 6, 21)); assert.equal((await stato()).partita.fune.pos, 0);
+  assert.equal(pochi.length, 2); assert.equal(tanti.length, 3);
+});
+test('fune: a tempo scaduto vince chi sta avanti; se nessuno tira si annulla', async () => {
+  const l = await gente(4); const { a, b } = await fune(l); await passa(10000); let v = await stato();
+  si(await tira(a[0], v, 2)); si(await tira(b[0], v, 2.4)); await passa(111000); v = await stato(); assert.equal(v.fase, 'fune_esito'); assert.equal(v.partita.fune.vince, 'b');
+  await avanti(); v = await avanti(); assert.equal(v.fase, 'fune'); await passa(121000); assert.equal((await stato()).fase, 'lobby');
+});
+test('fune: pausa rifa\' la manche, uscite, squadra vuota, annulla e cancella in ogni fase', async () => {
+  const l = await gente(4); let { v, a, b } = await fune(l); await passa(3000); si(await tira(a[0], v, 3));
+  si(await host('pausa')); no(await tira(a[0], v, 4), 'fase'); si(await host('riprendi')); v = await stato(); assert.equal(v.fase, 'fune_via'); assert.equal(v.partita.fune.manche, 1); assert.deepEqual(v.partita.fune.vinte, { a: 0, b: 0 });
+  await avanti(); si(await rpc('esci', { p_token: a[0].token })); v = await stato(); assert.equal(v.fase, 'fune'); assert.equal(v.partita.squadre.a.length, 1);
+  si(await host('elimina', { id: a[1].id })); v = await stato(); assert.equal(v.fase, 'vincitore'); assert.ok(b.some((g) => g.id === v.partita.vincitore)); assert.equal(v.partita.perdenti.length, 2);
+  si(await host('annulla'));
+  for (const f of ['squadre', 'fune_via', 'fune', 'fune_esito', 'vincitore']) {
+    await host('nuova_serata'); await srv.sql('delete from capodanno.avatar'); const m = await gente(4); si(await host('avvia', { gioco: 'fune' }));
+    for (let i = 0; i < 20; i++) { v = await stato(); if (v.fase === f) break; if (v.fase === 'fune') await manche(v.partita.squadre.a.map((id) => trova(m, id)), []); else await avanti(); }
+    assert.equal(v.fase, f); si(await host('cancella', { id: v.partita.vincitore || v.partita.cerchio[0] })); si(await host('salta')); si(await host('annulla')); v = await stato(); assert.equal(v.fase, 'lobby'); assert.equal(v.giocatori.length, 3);
+    for (const g of v.giocatori) assert.equal(g.cuori >= 2, true);
+  }
+});
+test('fune e 007 si alternano senza lasciare tracce', async () => {
+  const l = await gente(3); await fune(l); si(await host('annulla')); const { v } = await inizia(l); assert.equal(v.fase, 'scelta'); assert.equal(v.partita.squadre, undefined); assert.equal(v.partita.fune, undefined);
 });
 
 test('uno stato rovinato non blocca la serata', async () => {

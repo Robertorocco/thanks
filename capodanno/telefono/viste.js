@@ -7,10 +7,10 @@ const dorme = ms => new Promise(ok => setTimeout(ok, ms));
 export const giocatoreIo = v => v?.giocatori?.find(g => g.id === v.io) || null;
 const trova = (v, id) => v.giocatori.find(g => g.id === id) || null;
 const nomeDi = (v, id) => trova(v, id)?.nick || '…';
-const guardaTv = (parola = 'Guarda la TV') => h('div', { class: 'guarda' }, icona('tv'), h('b', {}, parola));
+export const guardaTv = (parola = 'Guarda la TV') => h('div', { class: 'guarda' }, icona('tv'), h('b', {}, parola));
 
 // Un posto in scena: tiene lo stesso avatar finche' il giocatore non cambia.
-function posto(classe) {
+export function posto(classe) {
   const el = h('div', { class: `posto ${classe}` });
   let o = null;
   return {
@@ -536,16 +536,19 @@ export function vistaFinale() {
       const pr = v.fase === 'premio_scena' ? q.premio || {} : null;
       const vittima = pr?.tipo === 'ruba' ? pr.bersaglio : null;
       // sul mio telefono ci sono io, se la cosa mi riguarda; altrimenti il protagonista
-      const id = vinto || (v.fase === 'vincitore' && perso) || vittima === v.io ? v.io : q.vincitore;
+      const lato = q.gioco === 'fune' ? q.fune?.vince : null, squadra = !!lato && !!q.squadre?.[lato]?.includes(v.io);
+      const id = vinto || (v.fase === 'vincitore' && (perso || squadra)) || vittima === v.io ? v.io : q.vincitore;
       const g = trova(v, id) || me;
-      el.classList.toggle('festa', id === q.vincitore);
+      const festa = id === q.vincitore || (v.fase === 'vincitore' && squadra);
+      el.classList.toggle('festa', festa);
       if (cambiata) passi.via();
-      const o = p.metti(g, { cuori: g.cuori, contaShot: true, nome: true, umore: id === q.vincitore ? 'felice' : 'triste' });
+      const o = p.metti(g, { cuori: g.cuori, contaShot: true, nome: true, umore: festa ? 'felice' : 'triste' });
       if (!cambiata) return;
       segno.replaceChildren();
       testo(sotto, '');
       if (v.fase === 'vincitore') {
-        testo(titolo, vinto ? 'Hai vinto!' : `Vince ${nomeDi(v, q.vincitore)}!`);
+        testo(titolo, lato ? (squadra ? 'Avete vinto!' : `Vince il ${lato === 'a' ? 'Pandoro' : 'Panettone'}!`) : vinto ? 'Hai vinto!' : `Vince ${nomeDi(v, q.vincitore)}!`);
+        if (lato && squadra) testo(sotto, vinto ? 'Sei il più preciso: scegli tu' : `Il più preciso: ${nomeDi(v, q.vincitore)}`);
         o.posa(vinto || !perso ? 'esulta' : 'triste');
         if (perso) {
           testo(sotto, me.cuori === 0 ? 'Finiti i cuori: shot!' : 'Perdi un cuore');
@@ -615,7 +618,7 @@ export function vistaPremio(ctx) {
       v = nuova;
       const me = giocatoreIo(v);
       acqua.disabled = me.cuori >= 3;
-      const altri = v.giocatori.filter(g => g.id !== v.io && !g.uscito);
+      const altri = v.giocatori.filter(g => g.id !== v.io && !g.uscito && (v.partita?.gioco !== 'fune' || v.partita.perdenti?.includes(g.id)));
       ruba.disabled = !altri.some(g => g.cuori > 0);
       lista(vittime, altri, g => g.id, g => {
         const b = h('button', { class: 'carta-avatar' }, faccia(g), h('b', { class: 'nome' }), cuori(g.cuori));
