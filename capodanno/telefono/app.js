@@ -193,6 +193,16 @@ for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, e => 
 document.addEventListener('contextmenu', e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });
 addEventListener('unhandledrejection', e => console.error(e.reason));
 
+// Android: al primo tocco spariscono le barre del browser, come in un'app. Una volta sola: chi ne esce non viene inseguito.
+if (/Android/i.test(navigator.userAgent)) {
+  const pieno = e => {
+    if (!e.target.closest?.('button,.scena,.batti')) return;
+    document.removeEventListener('click', pieno, true);
+    if (!document.fullscreenElement) { try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* browser dentro un'altra app */ } }
+  };
+  document.addEventListener('click', pieno, true);
+}
+
 sopra.append(pausa, versione, rete, striscia);
 window.__partito = true;
 avvia();

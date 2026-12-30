@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>TV: prova delle scene</title>
 <link rel="stylesheet" href="../comune/stile.css">
@@ -13,6 +13,7 @@
 #comandi output{display:grid;place-items:center;min-width:44px;background:none}
 #comandi button{background:#ffc83d;color:#0b0f26;cursor:pointer}
 #comandi .nota{opacity:.7;margin-left:auto}
+@media (max-width:760px){#comandi{gap:5px;padding:0 6px}#comandi .nota{display:none}#comandi select{flex:1;min-width:0}#comandi select,#comandi button{padding:0 9px}#comandi output{min-width:26px;padding:0}}
 </style>
 </head>
 <body>
