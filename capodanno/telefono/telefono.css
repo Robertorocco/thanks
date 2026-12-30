@@ -175,6 +175,29 @@ section>footer{flex:none;display:flex;flex-direction:column;align-items:center;g
 .duello.deciso header{visibility:hidden}
 .tifo .titolo{color:var(--oro)}
 
+/* ---- tiro alla fune ---- */
+body[data-vista=fune] #sfondo{background:linear-gradient(#123b3f,#1f6a5c)}
+.fune{--sq:var(--notte3)}.fune[data-squadra=a]{--sq:#e0a01c}.fune[data-squadra=b]{--sq:#7a48ec}
+.fune .squadra{margin:calc(var(--su)*-1 - 8px) -12px 0;padding:calc(var(--su) + 8px) 14px 8px;gap:10px;justify-content:flex-start;background:var(--sq);border-bottom:var(--bordo);transition:background .25s}
+.host .fune .squadra{padding-right:72px}
+.squadra .dolce .ico{width:48px;height:48px}.squadra>b{font:400 32px/1 var(--titolo);text-shadow:var(--ombra-testo);flex:1}
+.squadra.segreta .dolce{visibility:hidden}
+.pillole{display:flex;gap:6px}.pillole span{min-width:38px;height:42px;padding:0 6px;display:grid;place-items:center;border:3px solid var(--contorno);border-radius:12px;font:400 26px/1 var(--titolo);text-shadow:var(--ombra-testo)}
+.p-a{background:#e0a01c}.p-b{background:#7a48ec}.pillole .ora{animation:botto .5s cubic-bezier(.3,1.8,.5,1)}
+.fune-barra{flex:none;position:relative;height:22px;margin:14px 8px 0;border:var(--bordo);border-radius:12px;background:linear-gradient(90deg,#8a5426 0 6%,#d9a860 6% 49.500%,var(--contorno) 49.500% 50.500%,#d9a860 50.500% 94%,var(--verde) 94%)}
+.fune-barra i{position:absolute;top:50%;width:24px;height:38px;margin:-19px 0 0 -12px;border-radius:7px;border:var(--bordo);background:var(--panna);transition:left .5s ease-out}
+.fune-barra.bene i{background:var(--verde)}.fune-barra.male i{background:var(--rosso)}
+.fune:not([data-fase=fune]) .fune-barra{visibility:hidden}
+.fune .scena{margin:0 -12px;overflow:hidden}.fune .scena .titolo{position:absolute;left:0;right:0;top:2cqh;padding:0 8px;z-index:3;font-size:clamp(30px,10vw,44px)}
+.fune .posto.io{--alto:min(70cqh,62cqw);bottom:14cqh}
+.fune[data-fase=fune] .posto.io{--alto:min(82cqh,62cqw)}
+.batti{flex:none;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 -12px calc(var(--giu)*-1 - 20px);padding:46px 12px calc(var(--giu) + 18px);background:#123b3f;border-top:var(--bordo);touch-action:none;cursor:pointer}
+.cassa .ico{width:min(78vw,44dvh);height:min(78vw,44dvh)}
+.fune:not([data-fase=fune]):not([data-fase=fune_via]) .batti{display:none}.fune[data-fase=fune_via] .cassa{opacity:.55}
+.voto{position:absolute;left:0;right:0;top:5px;text-align:center;font:400 34px/1 var(--titolo);text-shadow:var(--ombra-testo);opacity:0;pointer-events:none}
+.voto.bene{color:var(--verde)}.voto.male{color:#ff6b74}
+.batti .guarda{font-size:20px;gap:8px}.batti .guarda .ico{width:30px;height:30px}
+
 /* ---- finale e premio ---- */
 .finale .sotto{margin:8px 0 0;text-align:center;font:400 24px var(--titolo);min-height:1.2em}
 .finale .scena{margin:0 -12px;overflow:hidden}
@@ -234,6 +257,7 @@ section>footer{flex:none;display:flex;flex-direction:column;align-items:center;g
 .carta-gioco b{font-weight:400;font-size:30px;line-height:1}
 .c007{grid-column:1/3;min-height:168px;background:var(--rosso);box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25)}.c007 .ico{width:84px;height:84px}.c007 b{font-size:50px}.c007 span{font-size:22px}
 .c007:active{transform:translateY(4px);box-shadow:0 2px 0 var(--contorno)}
+.cfune{background:#1f7a5c;box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25)}.cfune .ico{width:58px;height:58px}.cfune:active{transform:translateY(4px);box-shadow:0 2px 0 var(--contorno)}
 .presto{background:var(--notte);opacity:.55}.presto .ico{width:44px;height:44px}
 .riga{border:3px solid var(--contorno);border-radius:18px;background:var(--notte3);margin-bottom:10px;overflow:hidden}
 .riga.beve{background:#8a4b12}

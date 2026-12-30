@@ -2,13 +2,14 @@
 // Ogni scena dichiara tutto quello che serve (chi c'e', dove, con che indicatori): cosi' si puo' arrivare da qualunque altra fase, o a meta'.
 import { div, oggetto } from './regia.js';
 import * as D from './disposizioni.js';
+import { squadre, funeVia, fune, funeEsito, SQUADRE } from './fune.js';
 
-const nudo = { umore: 'normale', cuori: null, contaShot: false, colpi: null, kill: null, scudo: false, evidenzia: false, nome: true, scelto: false, cappello: null };
-const giocatore = (v, id) => v.giocatori?.find(g => g.id === id);
-const inLinea = (v, id) => giocatore(v, id)?.online !== false;
+export const nudo = { umore: 'normale', cuori: null, contaShot: false, colpi: null, kill: null, scudo: false, evidenzia: false, nome: true, scelto: false, cappello: null };
+export const giocatore = (v, id) => v.giocatori?.find(g => g.id === id);
+export const inLinea = (v, id) => giocatore(v, id)?.online !== false;
 const verso = (da, a) => (a.x >= da.x ? 'dx' : 'sx');
 
-function cartello(c, testo, cls = '', dopo = 0, dura = 0) {
+export function cartello(c, testo, cls = '', dopo = 0, dura = 0) {
   const e = div(`cartello ${cls}`, testo);
   const t = c.adesso();
   c.alle(Math.max(dopo, 0), () => { c.metti(e, c.r.strati.hud); if (dura) c.alle(dopo + dura, () => { e.classList.add('via'); c.alle(dopo + dura + 350, () => e.remove(), { sempre: true }); }, { sempre: true }); }, { sempre: !dura || t < dopo + dura - 500 });
@@ -297,6 +298,9 @@ function vincitore(r, c, v) {
   r.persone.solo([pt.vincitore, ...altri], 200);
   const perde = new Set((pt.perdenti || []).filter(id => id !== pt.vincitore));
   for (const id of altri) { const p = r.persone.get(id), g = giocatore(v, id); p.azzera(); p.mostra({ ...nudo, cuori: Math.min(3, (g?.cuori ?? 0) + (perde.has(id) ? 1 : 0)), online: inLinea(v, id) }); }
+  const lato = pt.gioco === 'fune' ? pt.fune?.vince : null, compagni = lato ? altri.filter(id => pt.squadre?.[lato]?.includes(id)) : [];
+  c.alle(Math.max(dur + 50, 0), () => { for (const id of compagni) { const p = r.persone.get(id); p?.posa('esulta'); p?.mostra({ umore: 'felice' }); } }, { sempre: true });
+  if (lato) c.alle(700, () => c.metti(div('sottonome', `Il più preciso dei ${SQUADRE[lato].nome}`), r.strati.hud), { sempre: true });
   schieraPlatea(r, altri, dur);
   if (re) { re.azzera('esulta'); re.mostra({ ...nudo, nome: false, umore: 'felice', cuori: giocatore(v, re.id)?.cuori ?? null }); alCentro(r, c, re, dur); }
   c.alle(0, () => r.suoni.suona('vittoria'));
@@ -313,12 +317,13 @@ function vincitore(r, c, v) {
 
 function premio(r, c, v) {
   const { pt, re, altri } = preparaPalco(r, c, v); let ultima = v;
+  const rischia = id => pt.gioco !== 'fune' || !!pt.perdenti?.includes(id);      // nella fune la ciabatta va solo agli avversari
   r.persone.solo([pt.vincitore, ...altri], 200);
-  for (const id of altri) { const p = r.persone.get(id), g = giocatore(v, id); p.azzera(g?.cuori ? 'fermo' : 'triste'); p.mostra({ ...nudo, cuori: g?.cuori ?? 0, umore: 'triste', online: inLinea(v, id) }); p.el.classList.add('trema'); }
+  for (const id of altri) { const p = r.persone.get(id), g = giocatore(v, id); p.azzera(g?.cuori ? 'fermo' : 'triste'); p.mostra({ ...nudo, cuori: g?.cuori ?? 0, umore: 'triste', online: inLinea(v, id) }); if (rischia(id)) p.el.classList.add('trema'); else { p.posa('fermo'); p.mostra({ umore: 'felice' }); } }
   c.allaFine(() => { for (const id of altri) r.persone.get(id)?.el.classList.remove('trema'); });
   schieraPlatea(r, altri, 300);
   if (re) { const g = giocatore(v, re.id); re.azzera('fermo'); re.mostra({ ...nudo, nome: false, umore: 'felice', cuori: g?.cuori ?? null, online: inLinea(v, re.id) }); alCentro(r, c, re, 400); }
-  const puoAcqua = (giocatore(v, pt.vincitore)?.cuori ?? 3) < 3, puoRubare = (v.giocatori || []).some(g => g.id !== pt.vincitore && g.cuori > 0);
+  const puoAcqua = (giocatore(v, pt.vincitore)?.cuori ?? 3) < 3, puoRubare = (v.giocatori || []).some(g => g.id !== pt.vincitore && g.cuori > 0 && rischia(g.id));
   const nuvole = [puoAcqua && 'acqua', puoRubare && 'ciabatta'].filter(Boolean);
   nuvole.forEach((n, i) => { const e = c.metti(div(`nuvola ${n}`), r.strati.hud); e.append(oggetto(n), ...(n === 'acqua' ? [oggetto('cuore', 'piu')] : [oggetto('cuore', 'meno')])); e.style.left = `${nuvole.length === 1 ? 1330 : i ? 1330 : 590}px`; e.style.animationDelay = `${i * .15}s`; });
   const barra = c.metti(div('barra'), r.strati.hud), riemp = div(''); barra.append(riemp); let prec = null;
@@ -390,4 +395,4 @@ function ciabatta(r, c, v, re, vit) {
   return {};
 }
 
-export const SCENE = { lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };
+export const SCENE = { squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };

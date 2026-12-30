@@ -29,7 +29,16 @@ const D = (g, x = {}) => ({ ...P(g), turno: 6, cerchio: ids(g).slice(0, 2), duel
 const V = (g, x = {}) => ({ ...P(g), cerchio: [g[0].id], vincitore: g[0].id, perdenti: ids(g).slice(1), ...x });
 const duello = (g, x) => D(g, { vincitore: g[1].id, perdente: g[0].id, segnale_at: oraServer() - 900, spari: { [g[1].id]: oraServer() - 520, [g[0].id]: oraServer() - 430 }, ...x });
 
+const F = (g, x = {}) => ({ n: 1, gioco: 'fune', turno: 0, scudi_rotti: false, cerchio: ids(g), stato: Object.fromEntries(g.map(y => [y.id, { vivo: true, colpi: 0, kill: 0, scelto: false }])),
+  squadre: { a: ids(g).slice(0, Math.ceil(g.length / 2)), b: ids(g).slice(Math.ceil(g.length / 2)) }, fune: { manche: 2, vinte: { a: 1, b: 0 }, brano: +(q.get('brano') || 0), seme: +(q.get('seme') || 12345), pos: 0, tiri: {}, vince: null, ...x } });
+
 export const PROVE = {
+  squadre: n => base('squadre', 7000, G(n), F(G(n), { manche: 0, vinte: { a: 0, b: 0 }, brano: null, seme: null })),
+  'fune via': n => base('fune_via', 4500, G(n), F(G(n), { manche: 1, vinte: { a: 0, b: 0 } })),
+  fune: n => base('fune', 120000, G(n), F(G(n), { pos: +(q.get('pos') || 0) }), +(q.get('eta') || 0)),
+  'fune esito': n => base('fune_esito', 7000, G(n), F(G(n), { pos: 1, vince: 'a', vinte: { a: 2, b: 0 } })),
+  'fune vincitore': n => { const g = G(n, i => ({ cuori: [2, 1, 2, 0, 1][i % 5] })), p = F(g, { vince: 'a', vinte: { a: 2, b: 0 } }); return base('vincitore', 6000, g, { ...p, vincitore: g[0].id, perdenti: p.squadre.b }); },
+  'fune premio': n => { const g = G(n, i => ({ cuori: [2, 1, 2, 0, 1][i % 5] })), p = F(g, { vince: 'a', vinte: { a: 2, b: 0 } }); return base('premio', 20000, g, { ...p, vincitore: g[0].id, perdenti: p.squadre.b }); },
   lobby: n => base('lobby', 0, G(n)),
   bere: n => base('lobby', 0, G(n, i => (i % 3 === 1 || n < 3 ? { cuori: 0, deve_bere: true } : {}))),
   'bere-tutti': n => base('lobby', 0, G(n, i => (i ? { cuori: 0, deve_bere: true } : {}))),
@@ -89,13 +98,20 @@ async function serata(io) {
     await va('premio_scena', p.premio.tipo === 'nessuno' ? 3000 : 6500, structuredClone(p));
   }
 }
+// Una manche che si muove da sola: chi tira, chi scivola, fino alla pentola.
+async function tiro(io) {
+  const g = G(N), p = F(g, { manche: 1, vinte: { a: 0, b: 0 } }), t0 = oraServer(); let v = base('fune_via', 4500, g, p); regia.mostra(v); await dormi(4500); if (io !== recita) return;
+  v = { ...base('fune', 120000, g, p), fase_inizio: t0 + 4500 };
+  for (let k = 0; k < 90; k++) { if (io !== recita) return; p.fune = { ...p.fune, pos: Math.max(-.95, Math.min(.95, Math.sin(k / 9) * .6 + k / 120)), tiri: { ...p.fune.tiri } }; if (k % 7 === 3) { const x = casa(g).id; p.fune.tiri[x] = [1, (p.fune.tiri[x]?.[1] || 0) + 1]; } regia.mostra({ ...v, partita: structuredClone(p) }); await dormi(450); }
+  p.fune = { ...p.fune, pos: 1, vince: 'a', vinte: { a: 1, b: 0 } }; if (io === recita) regia.mostra(base('fune_esito', 7000, g, p));
+}
 async function arrivi(io) { let g = []; regia.mostra(base('lobby', 0, g)); for (let i = 0; i < N; i++) { await dormi(700); if (io !== recita) return; g = G(i + 1); regia.mostra(base('lobby', 0, g)); } }
 async function bevuta(io) { let g = G(N, i => (i % 3 === 1 ? { cuori: 0, deve_bere: true } : {})); regia.mostra(base('lobby', 0, g)); for (const x of g.filter(x => x.deve_bere)) { await dormi(2200); if (io !== recita) return; g = g.map(y => (y.id === x.id ? { ...y, cuori: 3, shot: y.shot + 1, deve_bere: false } : y)); regia.mostra(base('lobby', 0, g)); } }
-const FILM = { serata, arrivi, bevuta };
+const FILM = { serata, tiro, arrivi, bevuta };
 
 function vai() {
   const io = ++recita; if ($('quanti')) { $('quanti').textContent = N; $('scena').value = scena; }
-  history.replaceState(null, '', `?scena=${encodeURIComponent(scena)}&n=${N}${pulito ? '&pulito' : ''}${q.get('svelto') ? `&svelto=${q.get('svelto')}` : ''}`);
+  history.replaceState(null, '', `?scena=${encodeURIComponent(scena)}&n=${N}${['brano', 'seme', 'pos', 'eta'].map(k => (q.get(k) ? `&${k}=${q.get(k)}` : '')).join('')}${pulito ? '&pulito' : ''}${q.get('svelto') ? `&svelto=${q.get('svelto')}` : ''}`);
   regia.chiave = null; if (FILM[scena]) FILM[scena](io).catch(() => {}); else regia.mostra((PROVE[scena] || PROVE.lobby)(/^(lobby|bere)/.test(scena) ? N : Math.max(2, N)));
 }
 if (!pulito) {

@@ -1,3 +1,5 @@
+import { brano, tamburo } from '../comune/melodie.js';
+
 // Suoni della TV, tutti sintetizzati con WebAudio. Prima del tocco su "Accendi la TV" ogni chiamata e' muta.
 export class Suoni {
   constructor() { this.ctx = null; this.musicaOn = true; this.brano = null; this._timer = null; this._ultimo = {}; }
@@ -97,11 +99,53 @@ export class Suoni {
   s_botto() { this._soffio(.5, { vol: .13, f: 600, f2: 90 }); }
   s_moneta() { for (let i = 0; i < 9; i++) this._nota(2400 + (i % 2) * 500, .09, { vol: .1, fra: i * .14 }); }
 
+  s_tonfo() { this._nota(190, .35, { vol: .8, f2: 45 }); this._soffio(.45, { vol: .55, f: 1500, f2: 180, a: .01 }); for (let i = 0; i < 5; i++) this._nota(180 + Math.random() * 260, .12, { vol: .2, f2: 520 + Math.random() * 300, fra: .15 + i * .08 }); }
+  s_molla() {   // due sillabe gridate: "mol-la!"
+    for (const [fra, dur, f, f2, form] of [[0, .2, 300, 330, [480, 900]], [.21, .55, 390, 300, [800, 1300, 2600]]]) for (const k of form) { const c = this.ctx, q = c.createBiquadFilter(); q.type = 'bandpass'; q.frequency.value = k; q.Q.value = 5; q.connect(this.fx); this._nota(f, dur, { tipo: 'sawtooth', vol: 1.1, f2, fra, a: .02, dest: q }); setTimeout(() => q.disconnect(), 1500); }
+    this._soffio(.12, { vol: .4, tipo: 'highpass', f: 1800 });
+  }
+  s_oh() { [196, 220, 262].forEach((f, i) => this._nota(f, .4, { tipo: 'sawtooth', vol: .09, taglio: 900, a: .06, f2: f * .8, fra: i * .02 })); }
+
+  // --- tiro alla fune: melodia e tamburo inchiodati all'orologio del server (`inizio` = inizio della manche, anche futuro).
+  // Richiamarla con gli stessi dati non fa niente; con un inizio diverso riparte.
+  fune(i, seme, inizio, ora) {
+    const F = this._fune;
+    if (F && F.i === i && F.seme === seme && Math.abs(F.inizio - inizio) < 80) return;
+    this.fermaFune();
+    const N = this._fune = { i, seme, inizio, b: brano(i), colpi: tamburo(i, seme).colpi, fatto: 0, anc: null, g: null };
+    const giro = () => { try { this._giroFune(N, ora); } catch (e) { console.error(e); } };
+    N.timer = setInterval(giro, 90); giro();
+  }
+  fermaFune() { const F = this._fune; if (!F) return; this._fune = null; clearInterval(F.timer); for (const g of [F.g, F.gt]) if (g) { try { g.gain.setTargetAtTime(0, this.ctx.currentTime, .06); } catch { /* chiuso */ } setTimeout(() => g.disconnect(), 700); } }
+  _giroFune(F, ora) {
+    const c = this.ctx; if (!this.attivo) { F.anc = null; return; }
+    if (!F.g) { F.g = c.createGain(); F.g.gain.value = this.musicaOn ? FUNE_VOL : 0; F.g.connect(this.uscita); F.gt = c.createGain(); F.gt.gain.value = .82; F.gt.connect(this.uscita); }
+    const t = ora() - F.inizio, qui = c.currentTime - t / 1000, b = F.b;          // a che punto dell'orologio audio cade l'inizio della manche
+    if (F.anc == null || Math.abs(F.anc - qui) > .05) F.anc = qui;
+    const ritardo = Math.min(.25, c.outputLatency || c.baseLatency || 0), fine = t + 520, da = Math.max(F.fatto, t + ritardo * 1000 + 15);
+    F.fatto = Math.max(F.fatto, fine); if (fine <= da) return;
+    const fra = ms => Math.max(0, F.anc + ms / 1000 - ritardo - c.currentTime), hz = n => 440 * 2 ** ((n - 69) / 12), dentro = ms => ms >= da && ms < fine;
+    for (const k of F.colpi) if (dentro(k.t)) { const f = fra(k.t); this._nota(165, .3, { vol: .95, f2: 46, fra: f, a: .002, dest: F.gt }); this._nota(330, .07, { tipo: 'triangle', vol: .35, f2: 120, fra: f, a: .001, dest: F.gt }); this._soffio(.05, { vol: .4, tipo: 'bandpass', f: 1500, q: .8, fra: f, dest: F.gt }); }
+    for (let k = Math.max(0, Math.floor(da / b.battuta)); k * b.battuta < fine; k++) {
+      const B = k * b.battuta, m = k % b.battute.length, acc = b.accordi[m], mezzo = b.metro === 12 ? 6 : b.metro === 8 ? 4 : 8;
+      for (const n of b.battute[m]) if (dentro(B + n.t * b.u)) {
+        const f = fra(B + n.t * b.u), h = hz(n.n + (n.n < 72 ? 12 : 0)), d = Math.min(1.6, Math.max(.35, n.d * b.u / 1000 * 1.25));
+        this._nota(h, d, { tipo: 'triangle', vol: .5, fra: f, a: .003, dest: F.g }); this._nota(h * 2, d * .7, { vol: .2, fra: f, a: .002, dest: F.g }); this._nota(h * 4.02, .16, { vol: .1, fra: f, a: .001, dest: F.g });
+      }
+      for (let s = 0; s < b.metro; s += 2) { const ms = B + s * b.u; if (!dentro(ms)) continue; const f = fra(ms);
+        if (s % mezzo === 0) this._nota(hz(acc[0] - (s ? 5 : 0) + (acc[0] < 45 ? 0 : -12)), .42, { tipo: 'triangle', vol: .55, fra: f, dest: F.g });
+        else if (s % 4 === 0 || b.metro === 12) this._nota(hz(acc[s % 4 ? 2 : 1]), .22, { tipo: 'triangle', vol: .13, fra: f, dest: F.g });
+        this._soffio(.06, { vol: s % 4 ? .05 : .1, tipo: 'highpass', f: 7000, fra: f, dest: F.g });
+      }
+    }
+  }
+
   // --- sottofondo: un pizzicato leggero per la lobby, un basso teso per il turno, niente nel duello ---
   musica(brano) { if (this.brano === brano) return; this.brano = brano; this._avviaMusica(); }
   alternaMusica() {
     this.musicaOn = !this.musicaOn;
     if (this.ctx) this.mus.gain.setTargetAtTime(this.musicaOn ? .16 : 0, this.ctx.currentTime, .15);
+    if (this._fune?.g) this._fune.g.gain.setTargetAtTime(this.musicaOn ? FUNE_VOL : 0, this.ctx.currentTime, .15);   // il tamburo resta: serve per giocare
     return this.musicaOn;
   }
   _avviaMusica() {
@@ -122,6 +166,8 @@ export class Suoni {
     giro(); this._timer = setInterval(giro, 180);
   }
 }
+
+const FUNE_VOL = .42;
 
 // Tarantella originale in 6/8, la minore. Numeri MIDI, 0 = pausa.
 const _a = [69, 0, 72, 76, 0, 72, 74, 0, 71, 68, 0, 64, 69, 71, 72, 74, 72, 71, 69, 0, 64, 69, 0, 0];

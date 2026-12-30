@@ -13,7 +13,8 @@ const RADICE = path.dirname(QUI);
 export const FESTA = 'TEST26';
 export const CHIAVE = 'host-di-prova';
 export const VELOCE = { raduno: 400, secondo: 160, tolleranza: 120, esito: 300, esito_morti: 400, passi: 800, segnale_min: 200, segnale_max: 700,
-  reazione: 900, attesa_altro: 250, duello_esito: 300, vincitore: 300, premio: 1500, scena: 300, scena_nessuno: 200 };
+  reazione: 900, attesa_altro: 250, duello_esito: 300, vincitore: 300, premio: 1500, scena: 300, scena_nessuno: 200,
+  squadre: 400, fune_via: 300, fune_min: 1500, fune_giro: 5000, fune_max: 10000, fune_esito: 400 };
 const NOMI = ['Ciro', 'Assunta', 'Gennaro', 'Carmela', 'Pasquale', 'Titina', 'Totò', 'Nunzia', 'Peppe 🔥', 'Concetta', 'Mimmo', 'Filumena', 'Lello',
   'Maria Addolorata', "O' Professore", 'Rosaria', 'Sasà', 'Immacolata', 'Tonino', 'Annarella', 'Vincenzo', 'Patrizia', '<b>Enzo</b>', 'Giusy'];
 

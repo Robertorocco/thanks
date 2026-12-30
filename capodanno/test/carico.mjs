@@ -39,7 +39,7 @@ function controlla(v, chi) {
   conta.fasi[v.fase] = (conta.fasi[v.fase] || 0) + 1;
   // stessa ver = stessa vista per tutti, tranne io / mia_scelta / segnale_at
   const p = v.partita;
-  const comune = JSON.stringify({ ...v, ora: 0, io: 0, partita: p && { ...p, mia_scelta: 0, duello: p.duello && { ...p.duello, segnale_at: v.fase === 'duello_attesa' ? 0 : p.duello.segnale_at } } });
+  const comune = JSON.stringify({ ...v, ora: 0, io: 0, partita: p && { ...p, mia_scelta: 0, mio_tiro: 0, duello: p.duello && { ...p.duello, segnale_at: v.fase === 'duello_attesa' ? 0 : p.duello.segnale_at } } });
   if (!perVer.has(v.ver)) perVer.set(v.ver, comune); else if (perVer.get(v.ver) !== comune) guaio('viste diverse con la stessa ver', [perVer.get(v.ver), comune]);
   if (perVer.size > 4000) for (const k of perVer.keys()) { perVer.delete(k); if (perVer.size < 3000) break; }
   for (const g of v.giocatori) { if (!(g.cuori >= 0 && g.cuori <= 3)) guaio('cuori fuori da 0..3', g); if (g.deve_bere !== (g.cuori === 0)) guaio('deve_bere incoerente', g); }
@@ -58,9 +58,16 @@ function controlla(v, chi) {
   if (v.fase.startsWith('duello') && !p.duello) guaio('duello mancante');
   if (['duello_passi', 'duello_attesa'].includes(v.fase) && c.length !== 2) guaio('duello non in due', c);
   if (p.esito) { const e = p.esito; const m = e.morti.map((x) => x.id); if (e.nullo && m.length) guaio('nullo con morti'); if (e.cerchio_prima.filter((x) => !m.includes(x)).join() !== c.join()) guaio('cerchio dopo esito sbagliato', e); }
-  if (['vincitore', 'premio', 'premio_scena'].includes(v.fase)) { if (c.length !== 1 || c[0] !== p.vincitore) guaio('vincitore non e\' l\'ultimo vivo', [c, p.vincitore]); if (p.perdenti.includes(p.vincitore)) guaio('vincitore fra i perdenti'); }
+  if (['vincitore', 'premio', 'premio_scena'].includes(v.fase)) { if (p.gioco === 'fune' ? !c.includes(p.vincitore) || !p.fune.vince : c.length !== 1 || c[0] !== p.vincitore) guaio('vincitore non e\' l\'ultimo vivo', [c, p.vincitore]); if (p.perdenti.includes(p.vincitore)) guaio('vincitore fra i perdenti'); }
   if (v.fase === 'premio_scena' && !p.premio) guaio('scena senza premio');
   if (chi !== null && v.fase === 'duello_attesa' && p.duello.segnale_at) guaio('segnale visto da un telefono');
+  if (p.gioco === 'fune') {
+    const { a, b } = p.squadre, tutti = [...a, ...b];
+    if (new Set(tutti).size !== tutti.length) guaio('giocatore in due squadre', p.squadre);
+    if (['squadre', 'fune_via', 'fune', 'fune_esito'].includes(v.fase) && (!a.length || !b.length || [...tutti].sort().join() !== [...c].sort().join())) guaio('squadre diverse dal cerchio', [p.squadre, c]);
+    if (Math.abs(p.fune.pos) > 1 || p.fune.vinte.a > 2 || p.fune.vinte.b > 2) guaio('fune fuori scala', p.fune);
+    if (v.fase === 'vincitore') conta.funi = (conta.funi || 0) + 1;
+  } else if (p.squadre || p.fune) guaio('resti di fune nel 007');
   if (p.n > nMax) nMax = p.n;
   if (p.vincitore) vinte.add(p.n);
 }
@@ -106,6 +113,16 @@ async function agisci(c) {
   const doppio = async (nome, dati) => { const r = http(nome, dati); if (caso(0.25)) { await pausa(Math.random() * 150); await http(nome, dati); } return r; };
   if (io2?.deve_bere && caso(VELOCE ? 0.3 : 0.1)) doppio('bevuto', { p_token: c.token });
   const chiave = `${p?.n}/${p?.turno}/${v.fase}/${p?.duello?.giro}`; if (!p || c.fatto === chiave || v.pausa) return;
+  if (v.fase === 'fune' && io?.vivo) {
+    c.fatto = chiave + p.fune.seme; if (c.fatto === c.tirando) return; c.tirando = c.fatto;
+    let punti = p.mio_tiro?.p || 0, tocchi = p.mio_tiro?.t || 0; const bravo = Math.random(), m = `${p.n}.${p.fune.manche}.${p.fune.seme}`;
+    while (Date.now() < fine && c.v?.fase === 'fune' && c.v.partita.fune.seme === p.fune.seme) {
+      tocchi++; punti += caso(0.05) ? -1.5 : bravo * Math.random();
+      const r = await http('tira', { p_token: c.token, p_manche: m, p_punti: punti.toFixed(2), p_tocchi: tocchi, p_scivoli: 0 }); if (r && !r.ok) break;
+      await pausa(600 * (VELOCE ? 0.4 : 1));
+    }
+    return;
+  }
   if (v.fase === 'scelta' && io?.vivo && caso(0.93)) {
     c.fatto = chiave; await pausa(Math.random() * 5200 * T);
     const mossa = () => { const s = io.colpi > 0 && caso(0.6); return { p_token: c.token, p_turno: p.turno, p_azione: s ? 'spara' : caso(0.6) ? 'ricarica' : 'scudo', p_lato: s ? uno(['sx', 'dx']) : null }; };
@@ -134,7 +151,7 @@ async function ospite() {
   await pausa(3000);
   while (Date.now() < fine) {
     const v = tv.v;
-    if (v?.fase === 'lobby') { host('avvia', { gioco: '007', forza: caso(0.7) }); if (caso(0.3)) host('avvia', { gioco: '007', forza: true }); }
+    if (v?.fase === 'lobby') { host('avvia', { gioco: uno(['007', 'fune']), forza: caso(0.7) }); if (caso(0.3)) host('avvia', { gioco: uno(['007', 'fune']), forza: true }); }
     if (v?.pausa) await host('riprendi');
     if (!ORDINATO && v && caso(0.25)) {
       const a = uno(srv.avatar), id = a.id;

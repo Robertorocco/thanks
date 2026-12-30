@@ -1,5 +1,7 @@
 // Giocatore automatico per provare TV e telefono da soli: entra, sceglie a caso, spara al duello, prende il premio, beve.
 import { FESTA } from './server.mjs';
+import { tamburo } from '../comune/melodie.js';
+import { contapunti } from '../comune/contapunti.js';
 
 const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
 export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = {}) {
@@ -18,10 +20,18 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
       const r = await chiama('stato', { p_festa: festa, p_token: token, p_ver: ver });
       if (!r.ok) { if (r.errore === 'token') token = null; await pausa(5000); continue; }
       if (!r.uguale) { v = r; ver = r.ver; }
-      const p = v.partita, io = p?.stato?.[id], chiave = `${p?.n}/${p?.turno}/${v.fase}/${p?.duello?.giro}`;
+      const p = v.partita, io = p?.stato?.[id], chiave = `${p?.n}/${p?.turno}/${v.fase}/${p?.duello?.giro}/${p?.fune?.manche}/${p?.fune?.seme}`;
       if (v.giocatori.find((g) => g.id === id)?.deve_bere) { await pausa(4000); await chiama('bevuto', { p_token: token }); }
       if (!v.pausa && fatto !== chiave) {
-        if (v.fase === 'scelta' && io?.vivo) {
+        if (v.fase === 'fune' && p.cerchio.includes(id)) {
+          fatto = chiave; const f = p.fune, c = contapunti(f.brano, f.seme), sbaglio = 40 + Math.random() * 90, t0 = Date.now() - (v.ora - v.fase_inizio), { colpi, molla } = tamburo(f.brano, f.seme);
+          let j = 0;
+          for (;;) {
+            const t = Date.now() - t0; while (j < colpi.length && colpi[j].t < t) { const k = colpi[j++]; if (Math.random() > .1 && !(molla.some((m) => k.t >= m.da && k.t <= m.a) && Math.random() < .93)) c.tocca(k.t + 90 + (Math.random() - .5) * 2 * sbaglio); }
+            const r = await chiama('tira', { p_token: token, p_manche: `${p.n}.${f.manche}.${f.seme}`, p_punti: c.punti.toFixed(2), p_tocchi: c.tocchi, p_scivoli: c.scivoli });
+            if (!r.ok || t > 122000) break; await pausa(600);
+          }
+        } else if (v.fase === 'scelta' && io?.vivo) {
           fatto = chiave; await pausa(300 + Math.random() * 2500);
           const spara = io.colpi > 0 && Math.random() < 0.55;
           await chiama('scegli', { p_token: token, p_turno: p.turno, p_azione: spara ? 'spara' : Math.random() < 0.55 ? 'ricarica' : 'scudo', p_lato: spara ? (Math.random() < 0.5 ? 'sx' : 'dx') : null });
