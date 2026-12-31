@@ -311,13 +311,19 @@ begin
     sonno := sonno || jsonb_build_object(v, k);
     if v = any (fuori) or k >= 3 then via := via || v; end if;
     azioni := azioni || jsonb_build_object(v, jsonb_build_object('azione', az, 'bersaglio', b));
-    st := jsonb_set(st, array[v], (st -> v) || jsonb_build_object('colpi', col, 'scelto', false));
+    st := jsonb_set(st, array[v], (st -> v) || jsonb_build_object('colpi', col, 'scelto', false,
+      'scudi', case when az = 'scudo' then coalesce((st -> v ->> 'scudi')::int, 0) + 1 else 0 end));
   end loop;
 
   if cardinality(via) = n then return capodanno.in_lobby(s, p_inizio); end if;  -- non resta nessuno: annullata
 
+  -- due che si sparano a vicenda: i proiettili si scontrano e si annullano
   foreach v in array c loop
-    if tiri ? v and (rotti or (azioni -> v ->> 'azione') is distinct from 'scudo') then colpiti := colpiti || v; end if;
+    b := azioni -> v ->> 'bersaglio';
+    if azioni -> b ->> 'bersaglio' = v then tiri := jsonb_set(tiri, array[b], (tiri -> b) - v); end if;
+  end loop;
+  foreach v in array c loop
+    if jsonb_array_length(coalesce(tiri -> v, '[]')) > 0 and (rotti or (azioni -> v ->> 'azione') is distinct from 'scudo') then colpiti := colpiti || v; end if;
   end loop;
   tutti := array(select distinct x from unnest(colpiti || via) x);
   if cardinality(tutti) = n then
@@ -933,6 +939,7 @@ begin
   if not s.partita -> 'cerchio' ? v or s.partita #> '{_,fuori}' ? v then return capodanno.errore('fase', 'Non sei in gioco'); end if;
   v_colpi := (s.partita #>> array['stato', v, 'colpi'])::int;
   if p_azione = 'spara' and v_colpi < 1 then return capodanno.errore('colpi', 'Non hai colpi: ricarica!'); end if;
+  if p_azione = 'scudo' and coalesce((s.partita #>> array['stato', v, 'scudi'])::int, 0) >= 2 then return capodanno.errore('scudi', 'Scudo: massimo due volte di fila'); end if;
   if p_azione = 'ricarica' and v_colpi >= 6 then return capodanno.errore('colpi', 'Hai già sei colpi'); end if;
   s.scelte := s.scelte || jsonb_build_object(v, v_scelta);
   s.partita := jsonb_set(s.partita, array['stato', v, 'scelto'], 'true');

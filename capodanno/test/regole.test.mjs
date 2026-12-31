@@ -266,6 +266,25 @@ test('due sparano allo stesso: due kill; sei colpi al massimo; giro circolare', 
   assert.equal(v.partita.stato[c[0].id].kill + v.partita.stato[c[2].id].kill, 2); assert.deepEqual(v.partita.esito.azioni[c[3].id], { azione: null, bersaglio: null });
 });
 
+test('due che si sparano a vicenda: i proiettili si annullano, un terzo colpisce lo stesso', async () => {
+  const l = await gente(4); let { v, c } = await inizia(l); for (const g of c) await colpi(g.id, 2);
+  v = await turno(c, ['dx', 'sx', 'r', 's']);
+  assert.deepEqual(v.partita.esito.morti, []); assert.equal(v.partita.esito.nullo, false); assert.equal(v.fase_fine - v.fase_inizio, 3500);
+  assert.deepEqual(c.map((g) => v.partita.stato[g.id].colpi), [1, 1, 3, 2]); assert.deepEqual(c.map((g) => v.partita.stato[g.id].kill), [0, 0, 0, 0]);
+  v = await avanti(); v = await turno(c, ['dx', 'sx', 'sx', 'r']); // c2 spara a c1, che si sta scontrando con c0
+  assert.deepEqual(v.partita.esito.morti, [{ id: c[1].id, uccisori: [c[2].id], causa: 'sparo' }]); assert.equal(v.partita.stato[c[0].id].kill, 0);
+});
+
+test('scudo: mai tre volte di fila', async () => {
+  const l = await gente(3); let { v, c } = await inizia(l);
+  await turno(c, ['s', 'r', 's']); await avanti(); await turno(c, ['s', 'r', 'r']); v = await avanti();
+  assert.deepEqual(c.map((g) => v.partita.stato[g.id].scudi), [2, 0, 0]);
+  si(await scegli(c[0], v, 'ricarica')); no(await scegli(c[0], v, 'scudo'), 'scudi'); assert.equal((await stato(c[0])).partita.mia_scelta.azione, 'ricarica');
+  await turno(c, ['r', 's', 's']); v = await avanti(); si(await scegli(c[0], v, 'scudo'));
+  // una partita cominciata prima di questa regola non ha il conto: si gioca lo stesso
+  await srv.sql(`update capodanno.tavolo set partita = partita #- array['stato', $1::text, 'scudi']`, [c[1].id]); si(await scegli(c[1], v, 'scudo'));
+});
+
 test('tutti morti nello stesso turno: turno nullo', async () => {
   const l = await gente(3); let { v, c } = await inizia(l);
   for (const g of c) await colpi(g.id, 3);
@@ -327,7 +346,7 @@ test('perde: primo', async () => {
 
 test('scudi rotti dopo 5 turni senza morti', async () => {
   const l = await gente(3); let { v, c } = await inizia(l);
-  for (let i = 1; i <= 5; i++) { assert.equal(v.partita.scudi_rotti, false, 'turno ' + i); await turno(c, i === 1 ? ['r', 's', 's'] : ['s', 's', 's']); v = await avanti(); }
+  for (let i = 1; i <= 5; i++) { assert.equal(v.partita.scudi_rotti, false, 'turno ' + i); await turno(c, [['r', 's', 's'], ['s', 'r', 'r'], ['s', 's', 's'], ['r', 's', 's'], ['s', 'r', 'r']][i - 1]); v = await avanti(); }
   assert.equal(v.partita.turno, 6); assert.equal(v.partita.scudi_rotti, true);
   v = await turno(c, ['dx', 's', 's']); assert.deepEqual(v.partita.esito.morti.map((m) => m.id), [c[1].id]); assert.equal(v.partita.scudi_rotti, true);
   assert.equal(v.partita.esito.azioni[c[1].id].azione, 'scudo');
@@ -335,8 +354,8 @@ test('scudi rotti dopo 5 turni senza morti', async () => {
 
 test('sonno: tre turni senza scegliere; se dormono tutti la partita e\' annullata', async () => {
   const l = await gente(4); let { v, c } = await inizia(l);
-  await turno(c, ['s', 's', 's', null]); await avanti(); await turno(c, ['s', 's', 's', null]); await avanti(); await turno(c, ['s', 's', null, 's']); await avanti();
-  await turno(c, ['s', 's', 's', null]); await avanti(); await turno(c, ['s', 's', 's', null]); await avanti(); v = await turno(c, ['s', 's', 's', null]);
+  await turno(c, ['s', 's', 's', null]); await avanti(); await turno(c, ['s', 's', 's', null]); await avanti(); await turno(c, ['r', 'r', null, 's']); await avanti();
+  await turno(c, ['s', 's', 's', null]); await avanti(); await turno(c, ['s', 's', 's', null]); await avanti(); v = await turno(c, ['r', 'r', 'r', null]);
   assert.deepEqual(v.partita.esito.morti, [{ id: c[3].id, uccisori: [], causa: 'sonno' }]);
   await avanti(); const d = c.slice(0, 3);
   await turno(d, []); await avanti(); await turno(d, []); await avanti(); v = await turno(d, []);

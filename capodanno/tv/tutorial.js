@@ -31,7 +31,7 @@ const TUTORIAL = {
   ] },
   '007': { nome: '007', fine: 'L’ultimo rimasto vince', passi: [
     [ico('proiettile', -40, 0, 170, 't-pulsa') + scritta('+1', 85, 30, 100), 'Ricarica per avere un colpo'],
-    [ico('scudo', -20, 0, 210, 't-pulsa') + ico('bang', 105, -40, 90, 't-lampo'), 'Lo scudo ti ripara'],
+    [ico('scudo', -20, 0, 210, 't-pulsa') + ico('bang', 105, -40, 90, 't-lampo'), 'Lo scudo ti ripara: massimo 2 di fila'],
     [faccia(-115, 0, .62, '', '#ffd2ad', true) + faccia(115, 0, .62, '', '#c98a5c', true) + ico('pistola', 0, 0, 120, 't-voltati'), 'Spara a chi hai accanto'],
   ] },
   fune: { nome: 'Tiro alla fune', fine: 'Vince chi prende due manche', passi: [

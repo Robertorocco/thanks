@@ -16,7 +16,8 @@ moduli ES nativi, nessuna build, nessuna dipendenza da CDN. Database Supabase: S
   una CIABATTA volante (come la lancerebbe una nonna napoletana) attraversa la TV, colpisce la vittima e il cuore le schizza via.
 - Gioco `007`: i presenti sono in cerchio. Ogni turno 5 s per scegliere: `ricarica` (+1 colpo, max 6), `scudo`,
   `spara` a sinistra o destra (serve 1 colpo). Chi non sceglie non fa niente ed e' vulnerabile. Tutto e' simultaneo:
-  chi viene sparato senza scudo muore, anche se stava sparando. Il cerchio si richiude. Si vedono kill e colpi sopra la testa.
+  chi viene sparato senza scudo muore, anche se stava sparando. Se due si sparano a vicenda i proiettili si annullano
+  (un terzo che spara a uno dei due lo colpisce lo stesso). Lo scudo si usa al massimo 2 turni di fila (`stato[id].scudi`, errore `scudi`). Il cerchio si richiude. Si vedono kill e colpi sopra la testa.
 - Se in un turno morirebbero TUTTI i rimasti: turno nullo, nessuno muore, colpi azzerati (`esito.nullo=true`).
 - Dopo 5 turni di fila senza morti, nel turno seguente gli scudi non funzionano (`scudi_rotti=true`, annunciato).
 - Chi non sceglie per 3 turni di fila viene eliminato ("si e' addormentato", causa `sonno`). Se cosi' non resta nessuno: partita annullata.
