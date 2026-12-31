@@ -91,7 +91,7 @@ update capodanno.config set durate = '{
   "duello_esito": 5000, "vincitore": 6000, "premio": 20000, "scena": 6500, "scena_nessuno": 3000,
   "squadre": 15500, "fune_via": 4500, "fune_min": 10000, "fune_giro": 18000, "fune_max": 45000, "fune_esito": 7000,
   "sfida_via": 13000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
-  "offline": 8000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
+  "offline": 10000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
 
 alter table capodanno.config enable row level security;
 alter table capodanno.avatar enable row level security;
@@ -730,7 +730,8 @@ begin
           'cuori', g.cuori, 'shot', g.shot, 'online', g.online, 'deve_bere', g.cuori = 0,
           'in_gioco', coalesce(t.partita -> 'stato' ? g.id::text, false), 'uscito', not g.dentro) order by g.ordine, g.id)
       from capodanno.giocatore g join capodanno.avatar a on a.id = g.id
-      where g.dentro or t.partita -> 'stato' ? g.id::text or t.partita #>> '{premio,bersaglio}' = g.id::text), '[]'),
+      where (g.dentro and (t.fase <> 'lobby' or g.online or g.id = p_io))  -- in lobby chi e' scollegato sparisce; se torna, ricompare da solo
+        or t.partita -> 'stato' ? g.id::text or t.partita #>> '{premio,bersaglio}' = g.id::text), '[]'),
     'partita', (t.partita - '_')
       || jsonb_build_object('mia_scelta', case when t.fase in ('scelta', 'sfida') then t.scelte -> p_io::text end)
       || case when t.fase = 'fune' then jsonb_build_object('mio_tiro', t.partita #> array['_', 'tiri', p_io::text]) else '{}' end
@@ -1138,12 +1139,12 @@ begin
       if s.fase <> 'lobby' then return capodanno.errore('fase', 'C''è già una partita in corso'); end if;
       v_gioco := coalesce(d ->> 'gioco', '007');
       if v_gioco not in ('007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
-      if coalesce(d ->> 'forza', '') <> 'true' and exists (select 1 from capodanno.giocatore where dentro and cuori = 0) then
+      if coalesce(d ->> 'forza', '') <> 'true' and exists (select 1 from capodanno.giocatore where dentro and online and cuori = 0) then
         return capodanno.errore('shot', 'Qualcuno deve ancora bere lo shot');
       end if;
-      -- gioca chi e' presente (visto di recente): chi e' andato via col telefono spento resta spettatore
+      -- gioca chi si vede in lobby: chi e' andato via col telefono spento resta spettatore
       select array_agg(g.id::text order by random()) into v_ids from capodanno.giocatore g
-        where g.dentro and g.cuori > 0 and g.token is not null and g.visto > v_adesso - capodanno.dur('attivo');
+        where g.dentro and g.cuori > 0 and g.token is not null and g.online;
       if coalesce(cardinality(v_ids), 0) < 2 then return capodanno.errore('pochi', 'Servono almeno due giocatori collegati'); end if;
       s.n := s.n + 1;
       s.partita := jsonb_build_object('n', s.n, 'gioco', v_gioco, 'turno', 0, 'scudi_rotti', false, 'cerchio', to_jsonb(v_ids),
