@@ -54,7 +54,7 @@ const TUTORIAL = {
     [`<g clip-path="url(#t-bordo)">${faccia(-70, -20, .8, 't-giu')}</g>` + pentola.replace('<path', '<g transform="translate(-70,20) scale(.55)"><path') + '</g>' + tel(`<circle r="44" fill="#6a78a5" ${T}/>`, 90) + mano(98, 14, 't-molla'), 'Molla: giù, e non risali più'],
     [faccia(0, 0, .8, 't-botta', '#ffd2ad', true) + pentola + ico('mestolo', 10, -70, 130, 't-cala'), 'Il mestolo prende chi è fuori'],
   ] },
-  ritmo: { nome: 'A ritmo', fine: 'Vince chi suona meglio il quinto giro', passi: [
+  ritmo: { nome: 'A ritmo', fine: 'Vince la media migliore: gli ultimi giri valgono di più', passi: [
     [righe + [[-95, 0], [-32, 0], [32, 1], [95, 0]].map(([x, s], i) => nota(x, s, i)).join(''), 'Ascolta il ritmo'],
     [tel(tasto(0, -48, 100, 78, '#ffc020', ico('piatto', 0, -48, 60)) + tasto(0, 46, 100, 78, '#ef3e4a', ico('grancassa', 0, 46, 60), 't-premi')) + mano(20, 54, 't-tocca'), 'Ripetilo uguale'],
     [ico('corona', 0, -78, 90, 't-pulsa') + righe.replace('<rect', '<rect transform="translate(0,34) scale(1,.8)"') + [-95, -32, 32].map(x => `<circle cx="${x}" cy="34" r="20" fill="#ef3e4a" ${T}/>`).join('') + '<g class="t-nuova"><circle cx="95" cy="34" r="24" fill="#3ecf8e" ' + T + '/><path d="M95,23 V45 M84,34 H106" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>', 'Il migliore aggiunge un colpo'],

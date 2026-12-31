@@ -154,7 +154,7 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
   - `bandiere`: `dati.colori` 2..4; segreto `{giusto, at, mosse:[{t,f,piena}]}`, le mosse non piene sono finte. Rispondere prima di `at` = fuori.
   - `frecce`: `dati.frecce` contiene tre direzioni su quattro, `segreto.giusto` e' quella che manca.
   - `mestolo`: 1 = testa fuori, 0 = giu' (non si risale). Fuori chi e' colpito a `segreto.at` e il primo che si nasconde.
-  - `ritmo`: cinque giri senza eliminati; `dati = {passo, note:[[posizione, suono]], ascolta, ripeti, finale}`. Voto 0..10000 calcolato dal telefono (`votoRitmo` in `comune/sfide.js`, toglie da solo il ritardo costante). Il migliore del giro sceglie uno dei due colpi nuovi; vince il migliore dell'ultimo giro, sulla sequenza intera.
+  - `ritmo`: cinque giri senza eliminati; `dati = {passo, note:[[posizione, suono]], ascolta, ripeti, finale}`. Voto 0..10000 calcolato dal telefono (`votoRitmo` in `comune/sfide.js`, toglie da solo il ritardo costante). Il migliore del giro sceglie uno dei due colpi nuovi; dopo il quinto vince la media pesata migliore (`esito.medie`, il giro n pesa n, un giro saltato vale 0; a pari merito il quinto giro). Nell'ultimo esito `migliore` e' il vincitore.
 - RPC `sfida(p_token, p_giro, p_valore, p_t)`: `p_giro` = `n.giro`; `p_t` = ms da `fase_inizio`, creduto fino a 1500 ms prima dell'arrivo. Vale la prima risposta.
 - Pausa durante `sfida`: alla ripresa il giro ricomincia con una domanda nuova.
 - Prove: `test/regole.test.mjs`, `test/ritmo.test.mjs`, `test/carico.mjs --giochi=`; scene finte in `tv/prova.html` (`babbo dice`, `non guardare`, `mestolata`, `a ritmo`).

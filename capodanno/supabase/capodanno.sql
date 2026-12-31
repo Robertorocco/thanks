@@ -454,7 +454,7 @@ end $$;
 --   bandiere  dati {colori 2..4}; segreto {at, mosse:[{t, f, piena}]}: finte e poi la bandierina vera, alzata a `at`
 --   frecce    dati {da, frecce:[0 su 1 destra 2 giu 3 sinistra]}: giusta e' la direzione che manca
 --   mestolo   dati {}; segreto {at}: quando cade
---   ritmo     dati {passo, note:[[passo, suono 0|1]], ascolta, ripeti, finale}; il voto lo da' il telefono (0..10000). Non si esce: alla fine vince chi suona meglio tutto
+--   ritmo     dati {passo, note:[[passo, suono 0|1]], ascolta, ripeti, finale}; il voto lo da' il telefono (0..10000). Non si esce: dopo cinque giri vince la media migliore, ogni giro pesa il suo numero
 -- scelte = {id:{v,t}}, t in ms dall'inizio della fase misurati dal telefono (ritmo: t = tocchi). Mestolo: v 1 testa fuori, 0 nascosto a t.
 -- _.segreto e' la risposta: la vedono solo la TV e il server.
 
@@ -531,6 +531,7 @@ create or replace function capodanno.sfida_risolvi(s capodanno.tavolo, p_inizio 
 language plpgsql volatile set search_path = '' as $$
 declare v_gioco text := s.partita ->> 'gioco'; x jsonb := s.partita #> '{_,segreto}'; g int := (x ->> 'giusto')::int; v_at numeric := (x ->> 'at')::numeric; v_scelte jsonb := s.scelte; v_vuota boolean;
   c text[]; n int; v_fuori text[] := '{}'; v_motivi jsonb := '{}'; v_primo text; v_migliore text; v_finale boolean := coalesce((s.partita #>> '{sfida,dati,finale}')::boolean, false);
+  v_giro int := (s.partita #>> '{sfida,giro}')::int; v_punti jsonb; v_medie jsonb;
 begin
   s.partita := capodanno.togli(s.partita, capodanno.lista(s.partita #> '{_,fuori}'));
   s.partita := jsonb_set(s.partita, '{_,fuori}', '[]');
@@ -538,7 +539,16 @@ begin
   if n < 2 then return capodanno.sfida_via(s, p_inizio); end if;
   select not exists (select 1 from unnest(c) q where v_scelte ? q) into v_vuota;
   if v_gioco = 'ritmo' then
-    select q into v_migliore from unnest(c) q where v_scelte ? q order by (v_scelte #>> array[q, 'v'])::int desc, random() limit 1;
+    -- media pesata: il giro 5 conta cinque volte il primo; un giro saltato vale zero
+    select coalesce(jsonb_object_agg(q, coalesce((s.partita #>> array['_', 'punti', q])::int, 0) + v_giro * coalesce((v_scelte #>> array[q, 'v'])::int, 0)), '{}') into v_punti
+      from unnest(c) q where v_scelte ? q or coalesce(s.partita #> '{_,punti}' ? q, false);
+    select coalesce(jsonb_object_agg(key, round(value::int / (v_giro * (v_giro + 1) / 2.0))), '{}') into v_medie from jsonb_each_text(v_punti);
+    s.partita := jsonb_set(s.partita, '{_,punti}', v_punti);
+    if v_finale then
+      select key into v_migliore from jsonb_each_text(v_punti) order by value::int desc, (v_scelte #>> array[key, 'v'])::int desc nulls last, random() limit 1;
+    else
+      select q into v_migliore from unnest(c) q where v_scelte ? q order by (v_scelte #>> array[q, 'v'])::int desc, random() limit 1;
+    end if;
   else
     if v_gioco = 'mestolo' then
       -- il primo che si e' nascosto, se non e' l'unico scampato
@@ -557,7 +567,7 @@ begin
     end if;
     s.partita := capodanno.togli(s.partita, v_fuori);
   end if;
-  s.partita := jsonb_set(s.partita, '{sfida,esito}', jsonb_build_object('fuori', to_jsonb(v_fuori), 'motivi', v_motivi, 'segreto', x, 'scelte', v_scelte, 'prima', to_jsonb(c), 'migliore', v_migliore));
+  s.partita := jsonb_set(s.partita, '{sfida,esito}', jsonb_build_object('fuori', to_jsonb(v_fuori), 'motivi', v_motivi, 'segreto', x, 'scelte', v_scelte, 'prima', to_jsonb(c), 'migliore', v_migliore, 'medie', v_medie));
   s.partita := jsonb_set(s.partita, '{_,vuote}', to_jsonb(case when v_vuota then coalesce((s.partita #>> '{_,vuote}')::int, 0) + 1 else 0 end));
   return capodanno.fase(s, 'sfida_esito', p_inizio, capodanno.dur(case when v_gioco = 'ritmo' then 'ritmo_esito' else 'sfida_esito' end));
 end $$;
