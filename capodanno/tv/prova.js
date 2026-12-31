@@ -33,6 +33,9 @@ const D = (g, x = {}) => ({ ...P(g), turno: 6, cerchio: ids(g).slice(0, 2), duel
 const V = (g, x = {}) => ({ ...P(g), cerchio: [g[0].id], vincitore: g[0].id, perdenti: ids(g).slice(1), ...x });
 const duello = (g, x) => D(g, { vincitore: g[1].id, perdente: g[0].id, segnale_at: oraServer() - 900, spari: { [g[1].id]: oraServer() - 520, [g[0].id]: oraServer() - 430 }, ...x });
 
+// il quizzone: una domanda inventata, quelle vere stanno solo nel database
+const ZD = da => ({ da, tempo: 15000, topic: 'Musica internazionale', domanda: 'Quanti spicchi di mandarino ci vogliono, in media, per arrivare a mezzanotte?', risposte: ['Dodici, uno per rintocco', 'Nessuno', 'Tutti quelli di nonna', 'Trentuno'] });
+const Z = (g, sfida) => ({ ...P(g), gioco: 'quiz', sfida, quiz: { topics: ['Musica internazionale', 'Cinema'], topic: 'Musica internazionale', punti: Object.fromEntries(g.map((x, i) => [x.id, 412 - i * 31])), giuste: {}, ordine: ids(g) } });
 const F = (g, x = {}) => ({ n: 1, gioco: 'fune', turno: 0, scudi_rotti: false, cerchio: ids(g), stato: Object.fromEntries(g.map(y => [y.id, { vivo: true, colpi: 0, kill: 0, scelto: false }])),
   squadre: { a: ids(g).slice(0, Math.ceil(g.length / 2)), b: ids(g).slice(Math.ceil(g.length / 2)) }, fune: { manche: 2, vinte: { a: 1, b: 0 }, brano: +(q.get('brano') || 0), seme: +(q.get('seme') || 12345), pos: 0, tiri: {}, vince: null, ...x } });
 
@@ -43,6 +46,11 @@ export const PROVE = {
   'fune esito': n => base('fune_esito', 7000, G(n), F(G(n), { pos: 1, vince: 'a', vinte: { a: 2, b: 0 } })),
   'fune vincitore': n => { const g = G(n, i => ({ cuori: [2, 1, 2, 0, 1][i % 5] })), p = F(g, { vince: 'a', vinte: { a: 2, b: 0 } }); return base('vincitore', 6000, g, { ...p, vincitore: g[0].id, perdenti: p.squadre.b }); },
   'fune premio': n => { const g = G(n, i => ({ cuori: [2, 1, 2, 0, 1][i % 5] })), p = F(g, { vince: 'a', vinte: { a: 2, b: 0 } }); return base('premio', 20000, g, { ...p, vincitore: g[0].id, perdenti: p.squadre.b }); },
+  quiz: n => base('sfida_via', 13000, G(n), Z(G(n), { giro: 1, dati: null, esito: null })),
+  'quiz voto': n => { const g = G(n), v = base('sfida_voto', 12000, g, Z(g, { giro: 1, dati: null, esito: null })); v.partita.scelte = Object.fromEntries(ids(g).filter((_, i) => i % 4).map((id, i) => [id, { v: +(i % 3 > 0), t: 900 }])); return v; },
+  'quiz domanda': n => base('sfida', 20700, G(n), Z(G(n), { giro: 1, dati: ZD(5700), esito: null })),
+  'quiz esito': n => { const g = G(n), delta = Object.fromEntries(ids(g).map((id, i) => [id, i % 4 === 1 ? -25 : i % 5 === 3 ? 0 : 92 - i * 4])); return base('sfida_esito', 6000, g, Z(g, { giro: 2, dati: ZD(3500), esito: { fuori: [], motivi: {}, segreto: { giusto: 2 }, scelte: {}, prima: ids(g), migliore: null, delta } })); },
+  'quiz podio': n => base('sfida_podio', 10000, G(n), Z(G(n), { giro: 6, dati: ZD(3500), esito: null })),
   lobby: n => base('lobby', 0, G(n)),
   bere: n => base('lobby', 0, G(n, i => (i % 3 === 1 || n < 3 ? { cuori: 0, deve_bere: true } : {}))),
   'bere-tutti': n => base('lobby', 0, G(n, i => (i ? { cuori: 0, deve_bere: true } : {}))),

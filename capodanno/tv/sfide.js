@@ -3,6 +3,7 @@ import { div, oggetto } from './regia.js';
 import { nudo, inLinea, cartello, giocatore } from './scene.js';
 import { tutorial } from './tutorial.js';
 import { SFIDE, BANDIERE, MOTIVI } from '../comune/sfide.js';
+import { quizDomanda, quizEsito } from './quiz.js';
 
 const K = '#0b0f26', T = `stroke="${K}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"`;
 const dentro = (cls, html) => { const d = div(cls); d.innerHTML = html; return d; };
@@ -31,7 +32,7 @@ function pentolone(r, c) {
   strato(`<path d="M224,${BORDO + 14} C260,${BORDO - 40} 1660,${BORDO - 40} 1696,${BORDO + 14} C1690,${BORDO + 120} 230,${BORDO + 120} 224,${BORDO + 14} Z" fill="${LENTI}"/><path d="M270,${BORDO - 14} C500,${BORDO - 36} 1420,${BORDO - 36} 1650,${BORDO - 14}" fill="none" stroke="#6b3a1c" stroke-width="8" stroke-linecap="round" opacity=".6"/>${lenti(40, BORDO - 12, 76)}`, 720);
   strato(`<path d="M180,${BORDO} C180,${BORDO + 84} 470,${BORDO + 112} 960,${BORDO + 112} C1450,${BORDO + 112} 1740,${BORDO + 84} 1740,${BORDO} C1764,900 1730,1060 1690,1110 H230 C190,1060 156,900 180,${BORDO} Z" fill="#6f7ba6" ${T}/><path d="M182,${BORDO + 12} C190,${BORDO + 94} 480,${BORDO + 122} 960,${BORDO + 122} C1440,${BORDO + 122} 1730,${BORDO + 94} 1738,${BORDO + 12}" fill="none" stroke="#c9d2ee" stroke-width="20"/><path d="M262,870 C270,960 300,1010 330,1040" fill="none" stroke="#aeb9d6" stroke-width="22" stroke-linecap="round"/>${[[176, -1], [1744, 1]].map(([x, s]) => `<path d="M${x},800 q${s * 120},-14 ${s * 112},62 q${-s * 10},66 ${-s * 116},52" fill="none" stroke="${K}" stroke-width="50" stroke-linecap="round"/><path d="M${x},800 q${s * 120},-14 ${s * 112},62 q${-s * 10},66 ${-s * 116},52" fill="none" stroke="#8d9ac0" stroke-width="28" stroke-linecap="round"/>`).join('')}`, 740);
 }
-function gente(r, c, v, ids, { dur = 0 } = {}) {
+export function gente(r, c, v, ids, { dur = 0 } = {}) {
   const pentola = gioco(v) === 'mestolo', q = pentola ? inPentola(ids.length) : posti(ids.length), m = new Map();
   r.persone.solo(ids, 300);
   ids.forEach((id, i) => {
@@ -116,6 +117,7 @@ export function sfidaVia(r, c, v) {
 
 // ================================================================== si gioca
 export function sfida(r, c, v) {
+  if (gioco(v) === 'quiz') return quizDomanda(r, c, v);
   const g = gioco(v), d = S(v).dati || {}, x = v.partita.segreto || {}, ids = v.partita.cerchio;
   if (g === 'mestolo') pentolone(r, c);
   const m = gente(r, c, v, ids), scelti = new Set(); restano(r, c, v);
@@ -154,10 +156,11 @@ export function sfida(r, c, v) {
   segna(v);
   return { aggiorna: segna };
 }
-function tempo(r, c, v, da) { const b = c.metti(div('barra sotto'), r.strati.hud), q = div(''); b.append(q); c.ogniFrame(t => { q.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - (t - da) / (v.fase_fine - v.fase_inizio - da))).toFixed(4)})`; }); }
+export function tempo(r, c, v, da) { const b = c.metti(div('barra sotto'), r.strati.hud), q = div(''); b.append(q); c.ogniFrame(t => { q.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - (t - da) / (v.fase_fine - v.fase_inizio - da))).toFixed(4)})`; }); }
 
 // ================================================================== chi esce
 export function sfidaEsito(r, c, v) {
+  if (gioco(v) === 'quiz') return quizEsito(r, c, v);
   const g = gioco(v), e = S(v).esito || {}, d = S(v).dati || {}, x = e.segreto || {}, prima = e.prima || [], fuori = e.fuori || [];
   if (g === 'mestolo') pentolone(r, c);
   const m = gente(r, c, v, prima); restano(r, c, v);

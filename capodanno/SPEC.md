@@ -171,3 +171,10 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 
 ## Cuori e shot
 - Al primo `avvia` della serata (`config.regole_dette` falso) si passa per la fase `benvenuto` (13000): la TV spiega cuori e shot con tre vignette, i telefoni dicono "Guarda la TV". Poi `comincia` fa partire la prima fase del gioco. `nuova_serata` e il comando host `rispiega` la rimettono in programma.
+
+## Il quizzone (gioco `quiz`)
+- Usa il motore delle sfide: `sfida_via` (tutorial) -> [`sfida_voto` 12000 -> 3 x (`sfida` -> `sfida_esito` 6000)] x 2 -> `sfida_podio` 10000 -> `vincitore`. `sfida.giro` = numero della domanda, 1..6. Si vota prima della 1 e della 4.
+- `partita.quiz = {topics, topic, votato, fatti, punti, giuste, ordine}`. Al voto partecipa tutta la lobby (RPC `sfida`, valore 0 o 1), anche chi guarda; si chiude quando hanno votato tutti quelli in gioco. Parita' = a caso.
+- Domanda: `sfida.dati = {da, tempo, topic, domanda, risposte:[4]}`; le risposte si aprono a `da`. RPC `sfida` con valore 0..3, oppure 4 = passo. Vale la prima.
+- Punti: giusta = 100 - t, con t da 0 a 100 lungo i 15 s; sbagliata -25; passo o niente 0. Parita' finale: piu' risposte giuste, poi il caso. Perdono un cuore tutti tranne il primo.
+- Domande in `capodanno.quiz` (25 topic x 12), SOLO nel database: mai nel repo, chi gioca non deve poterle leggere. Escono prima quelle uscite meno (`usata`). Le prove usano domande finte (`test/server.mjs`).

@@ -4,7 +4,7 @@ import { h, testo, lista, vibra, faccia, foto, cuori, tasto, unaVolta } from './
 import { icona } from './icone.js';
 
 import { SFIDE } from '../comune/sfide.js';
-const FASI = { benvenuto: 'Cuori e shot', lobby: 'Lobby', raduno: 'Si comincia', scelta: 'Scelta', esito: 'Spari', duello_passi: 'Duello', duello_attesa: 'Duello', duello_esito: 'Duello', vincitore: 'Vincitore', premio: 'Premio', premio_scena: 'Premio', squadre: 'Squadre', fune_via: 'Tiro alla fune', fune: 'Tiro alla fune', fune_esito: 'Tiro alla fune', sfida_via: 'Sfida', sfida: 'Sfida', sfida_esito: 'Sfida' };
+const FASI = { benvenuto: 'Cuori e shot', lobby: 'Lobby', raduno: 'Si comincia', scelta: 'Scelta', esito: 'Spari', duello_passi: 'Duello', duello_attesa: 'Duello', duello_esito: 'Duello', vincitore: 'Vincitore', premio: 'Premio', premio_scena: 'Premio', squadre: 'Squadre', fune_via: 'Tiro alla fune', fune: 'Tiro alla fune', fune_esito: 'Tiro alla fune', sfida_via: 'Sfida', sfida: 'Sfida', sfida_esito: 'Sfida', sfida_voto: 'Voto', sfida_podio: 'Classifica' };
 
 export function creaHost(ctx) {
   let chiave = memoria.leggi('host'), dentro = false, v = null, scheda = 'gioco', aperto = false, timerFoto = 0;
@@ -148,7 +148,7 @@ export function creaHost(ctx) {
       el.classList.toggle('assente', !x.online); el.classList.toggle('beve', !!x.deve_bere);
       c.metti(vale(x, 'cuori')); testo(s.lastChild, vale(x, 'shot')); testo(cc.n, vale(x, 'cuori')); testo(cs.n, vale(x, 'shot'));
       sotto.hidden = espanso !== id; bevuto.hidden = !x.deve_bere;
-      elimina.disabled = !v.partita?.cerchio?.includes(id) || !['benvenuto', 'raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito'].includes(v.fase);
+      elimina.disabled = !v.partita?.cerchio?.includes(id) || !['benvenuto', 'raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito', 'sfida_voto', 'sfida_podio'].includes(v.fase);
     };
     return el;
   }
