@@ -11,6 +11,7 @@ const fine = Date.now() + MINUTI * 60000;
 const T = VELOCE ? 0.16 : 1; // scala dei tempi umani
 const MARTELLO = !!opz.martello; // tutti interrogano senza pause
 const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
+const GIOCHI = opz.giochi ? opz.giochi.split(',') : ['007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo'], SFIDE = GIOCHI.slice(0).filter((g) => !['007', 'fune'].includes(g));
 const caso = (p) => Math.random() < p, uno = (l) => l[Math.floor(Math.random() * l.length)];
 
 const conta = { chiamate: 0, rete: 0, viste: 0, partite: 0, vinte: 0, annullate: 0, ricariche: 0, cadute: 0, host: {}, errori: {}, fasi: {} };
@@ -39,7 +40,7 @@ function controlla(v, chi) {
   conta.fasi[v.fase] = (conta.fasi[v.fase] || 0) + 1;
   // stessa ver = stessa vista per tutti, tranne io / mia_scelta / segnale_at
   const p = v.partita;
-  const comune = JSON.stringify({ ...v, ora: 0, io: 0, partita: p && { ...p, mia_scelta: 0, mio_tiro: 0, duello: p.duello && { ...p.duello, segnale_at: v.fase === 'duello_attesa' ? 0 : p.duello.segnale_at } } });
+  const comune = JSON.stringify({ ...v, ora: 0, io: 0, partita: p && { ...p, mia_scelta: 0, mio_tiro: 0, scelte: undefined, segreto: undefined, duello: p.duello && { ...p.duello, segnale_at: v.fase === 'duello_attesa' ? 0 : p.duello.segnale_at } } });
   if (!perVer.has(v.ver)) perVer.set(v.ver, comune); else if (perVer.get(v.ver) !== comune) guaio('viste diverse con la stessa ver', [perVer.get(v.ver), comune]);
   if (perVer.size > 4000) for (const k of perVer.keys()) { perVer.delete(k); if (perVer.size < 3000) break; }
   for (const g of v.giocatori) { if (!(g.cuori >= 0 && g.cuori <= 3)) guaio('cuori fuori da 0..3', g); if (g.deve_bere !== (g.cuori === 0)) guaio('deve_bere incoerente', g); }
@@ -61,6 +62,12 @@ function controlla(v, chi) {
   if (['vincitore', 'premio', 'premio_scena'].includes(v.fase)) { if (p.gioco === 'fune' ? !c.includes(p.vincitore) || !p.fune.vince : c.length !== 1 || c[0] !== p.vincitore) guaio('vincitore non e\' l\'ultimo vivo', [c, p.vincitore]); if (p.perdenti.includes(p.vincitore)) guaio('vincitore fra i perdenti'); }
   if (v.fase === 'premio_scena' && !p.premio) guaio('scena senza premio');
   if (chi !== null && v.fase === 'duello_attesa' && p.duello.segnale_at) guaio('segnale visto da un telefono');
+  if (v.fase.startsWith('sfida')) {
+    if (!SFIDE.includes(p.gioco) || !p.sfida || !(p.sfida.giro >= 1)) guaio('sfida senza dati', p); if (chi !== null && ('segreto' in p || 'scelte' in p)) guaio('segreto visto da un telefono');
+    if ((v.fase === 'sfida_via') !== !p.sfida.dati || (v.fase === 'sfida_esito') !== !!p.sfida.esito) guaio('sfida fuori fase', [v.fase, p.sfida]); if (v.fase === 'sfida' && chi === null && !p.segreto) guaio('la TV non sa la risposta');
+    if (v.fase === 'sfida_esito') { const e = p.sfida.esito; if (e.fuori.some((x) => c.includes(x)) || c.some((x) => !e.prima.includes(x)) || (e.fuori.length && e.fuori.length === e.prima.length)) guaio('esito della sfida sbagliato', [e, c]); }
+    if (v.fase === 'sfida_esito') conta.sfide = (conta.sfide || 0) + 1;
+  }
   if (p.gioco === 'fune') {
     const { a, b } = p.squadre, tutti = [...a, ...b];
     if (new Set(tutti).size !== tutti.length) guaio('giocatore in due squadre', p.squadre);
@@ -123,6 +130,12 @@ async function agisci(c) {
     }
     return;
   }
+  if (v.fase === 'sfida' && io?.vivo && caso(0.93)) {
+    const giro = `${p.n}.${p.sfida.giro}`; if (c.fatto === giro) return; c.fatto = giro; const x = tv.v?.partita?.segreto || {}, d = p.sfida.dati, m = (valore, t) => doppio('sfida', { p_token: c.token, p_giro: giro, p_valore: valore, p_t: t });
+    if (p.gioco === 'mestolo') { m(1, 10); await pausa((1500 + Math.random() * 7000) * T); m(0, Date.now() - v.fase_inizio); return; }
+    if (p.gioco === 'ritmo') { await pausa(Math.max(0, v.fase_fine - Date.now() - 150)); m(Math.floor(Math.random() * 10000), 5); return; }
+    await pausa(((x.at || 0) + (d.da || 0) / T) * (p.gioco === 'bandiere' ? 1 : T) + Math.random() * 1800 * T); m(caso(0.8) && x.giusto != null ? x.giusto : Math.floor(Math.random() * 5), Date.now() - v.fase_inizio); return;
+  }
   if (v.fase === 'scelta' && io?.vivo && caso(0.93)) {
     c.fatto = chiave; await pausa(Math.random() * 5200 * T);
     const mossa = () => { const s = io.colpi > 0 && caso(0.6); return { p_token: c.token, p_turno: p.turno, p_azione: s ? 'spara' : caso(0.6) ? 'ricarica' : 'scudo', p_lato: s ? uno(['sx', 'dx']) : null }; };
@@ -151,7 +164,7 @@ async function ospite() {
   await pausa(3000);
   while (Date.now() < fine) {
     const v = tv.v;
-    if (v?.fase === 'lobby') { host('avvia', { gioco: uno(['007', 'fune']), forza: caso(0.7) }); if (caso(0.3)) host('avvia', { gioco: uno(['007', 'fune']), forza: true }); }
+    if (v?.fase === 'lobby') { host('avvia', { gioco: uno(GIOCHI), forza: caso(0.7) }); if (caso(0.3)) host('avvia', { gioco: uno(GIOCHI), forza: true }); }
     if (v?.pausa) await host('riprendi');
     if (!ORDINATO && v && caso(0.25)) {
       const a = uno(srv.avatar), id = a.id;

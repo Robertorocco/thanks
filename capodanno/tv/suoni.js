@@ -69,6 +69,7 @@ export class Suoni {
   s_russa() { this._nota(90, .7, { tipo: 'sawtooth', vol: .16, a: .3, taglio: 500 }); this._nota(260, .6, { vol: .1, a: .2, f2: 520, fra: .8 }); }
   s_transizione() { this._soffio(.7, { vol: .35, a: .3, tipo: 'bandpass', f: 300, f2: 2600, q: 1.5 }); [98, 147, 196].forEach((f, i) => this._nota(f, 1.3, { tipo: 'sawtooth', vol: .16, taglio: 1200, fra: .25 + i * .02 })); }
   s_tamburo() { this._nota(110, .3, { vol: .7, f2: 48 }); this._soffio(.08, { vol: .25, f: 500 }); }
+  s_piatto() { this._soffio(.32, { vol: .5, tipo: 'highpass', f: 5200 }); this._soffio(.05, { vol: .5, tipo: 'bandpass', f: 3200, q: 1 }); }
   s_passo() { this._nota(120, .12, { vol: .6, f2: 60 }); this._soffio(.07, { vol: .35, f: 900 }); [4200, 5400].forEach(f => this._nota(f, .22, { vol: .035, fra: .03 })); }
   s_cuore() { this._nota(62, .16, { vol: .85, f2: 42 }); this._nota(56, .2, { vol: .6, f2: 38, fra: .2 }); }
   s_segnale() {

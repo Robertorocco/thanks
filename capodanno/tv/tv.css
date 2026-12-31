@@ -220,3 +220,26 @@ body{position:fixed;inset:0;margin:0;overflow:clip}
 .conta.bassa{top:640px;font-size:250px}
 .cartello.oh{top:440px;font-size:170px}.cartello.issa{top:440px;font-size:260px;color:#ff5561}
 .sottonome{position:absolute;left:0;right:0;top:282px;text-align:center;font:400 50px/1 var(--titolo);color:#fff4dc;-webkit-text-stroke:14px #0b0f26;paint-order:stroke fill;animation:timbro2x .4s}
+
+/* ---- sfide: Babbo dice, Non guardare, La mestolata, A ritmo ---- */
+.pentolone{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}.pentolone svg,.mestolo svg,.babbo>svg,.freccia svg,.bandierina svg,.braccio-b>svg{display:block;width:100%;height:100%;overflow:visible}
+.titolone{position:absolute;left:0;right:0;top:150px;text-align:center;font:400 190px/1 var(--titolo);color:#ffc83d;-webkit-text-stroke:30px #0b0f26;paint-order:stroke fill;animation:timbro2x .45s cubic-bezier(.3,1.5,.5,1)}
+.titolone small{display:block;margin-top:26px;font-size:66px;color:#fff4dc;-webkit-text-stroke-width:18px}.titolone.basso{top:120px;font-size:130px}
+.cartello.giro{top:300px;font-size:150px}.cartello.giro.esce{top:86px;font-size:120px}.cartello.alto2{top:120px;font-size:100px}.cartello.basso{top:470px;font-size:130px;color:#fff4dc}.cartello.voi{color:#7dffbe}
+.restano{position:absolute;right:34px;top:30px;display:flex;align-items:center;gap:14px;font:400 84px/1 var(--titolo);color:#ffc83d;-webkit-text-stroke:16px #0b0f26;paint-order:stroke fill}.restano .ogg{width:70px;height:70px}
+.babbo{position:absolute;left:630px;top:92px;scale:.88;width:660px;height:620px;animation:brillo 2.6s ease-in-out infinite;transform-origin:50% 100%}@keyframes brillo{0%,100%{rotate:-2.5deg}50%{rotate:2.5deg}}
+.braccio-b{position:absolute;top:120px;width:80px;height:270px;transform-origin:50% 230px;transform:rotate(150deg)}.braccio-b.sx{left:170px;transform:rotate(-150deg)}.braccio-b.dx{left:410px}
+.bandierina{position:absolute;width:230px;height:270px}.braccio-b .bandierina{left:-52px;top:-170px;width:300px;height:352px}
+.bandierina.mia{width:calc(var(--h)*.36);height:calc(var(--h)*.42)}.persona .sopra.bandierina.mia,.persona .sopra.freccia.mia{left:50%;bottom:97%;top:auto;margin:0;translate:-50% 0}
+.freccia{position:absolute;translate:-50% -50%}.freccia.spunta{animation:spunta .28s cubic-bezier(.3,1.7,.5,1)}@keyframes spunta{from{scale:0}}
+.freccia.mia{width:calc(var(--h)*.34);height:calc(var(--h)*.34)}
+.freccia.giusta{left:960px;top:330px;width:330px;height:330px;animation:spunta .4s cubic-bezier(.3,1.7,.5,1)}.freccia.giusta~.cartello.giro{top:130px;font-size:110px}
+.barra.sotto{top:30px;bottom:auto}
+.mestolo{position:absolute;left:-260px;top:-900px;width:520px;height:1060px;transform-origin:260px 200px;will-change:transform}
+.motivo{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:8px 20px 10px;border:7px solid #0b0f26;border-radius:22px;background:#ef3e4a;color:#fff4dc;font:400 34px/1 var(--titolo);animation:timbro2x .25s}
+.percento{position:absolute;transform:translate(-50%,-50%);font:400 58px/1 var(--titolo);color:#fff4dc;-webkit-text-stroke:14px #0b0f26;paint-order:stroke fill;animation:timbro2x .25s}.percento.primo{color:#ffc83d;font-size:80px}
+.spartito{position:absolute;left:50%;top:80px;height:290px;transform:translateX(-50%);border:9px solid #0b0f26;border-radius:44px;background:linear-gradient(#0b0f2600 142px,#fff4dc55 142px 148px,#0b0f2600 148px),#232c63;box-shadow:0 14px 0 #05071a88;transition:background-color .2s}
+.spartito.voi{background-color:#1f6a5c}
+.nota{position:absolute;width:92px;height:92px;margin:-46px;border-radius:50%;border:8px solid #0b0f26;opacity:.35;transition:opacity .12s,transform .12s}.nota.tamburo{background:#ef3e4a;box-shadow:inset 0 0 0 9px #fff4dc}.nota.piatto{background:#ffc83d;border-radius:50%/36%;height:70px;margin:-35px -46px;box-shadow:inset 0 0 0 7px #fff4dc88}
+.nota.ora{opacity:1;transform:scale(1.12)}.memoria .nota{opacity:0;transform:scale(.4)}
+.ago{position:absolute;left:-5px;top:-26px;width:10px;height:324px;border-radius:5px;background:#fff4dc;box-shadow:0 0 0 5px #0b0f26}

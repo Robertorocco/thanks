@@ -139,7 +139,7 @@ test('permessi: anon vede solo le RPC del contratto', async () => {
     or has_table_privilege('anon', oid, 'select,insert,update,delete') or has_table_privilege('authenticated', oid, 'select,insert,update,delete'))`), []);
   assert.equal((await srv.sql(`select has_schema_privilege('anon', 'capodanno', 'usage') u`))[0].u, false);
   const f = await srv.sql(`select proname n, prosecdef d, proconfig c from pg_proc where pronamespace = 'public'::regnamespace order by 1`);
-  assert.deepEqual(f.map((x) => x.n), ['bevuto', 'crea_avatar', 'entra', 'esci', 'foto', 'host', 'lista_avatar', 'premio', 'scegli', 'spara_duello', 'stato', 'tira']);
+  assert.deepEqual(f.map((x) => x.n), ['bevuto', 'crea_avatar', 'entra', 'esci', 'foto', 'host', 'lista_avatar', 'premio', 'scegli', 'sfida', 'spara_duello', 'stato', 'tira']);
   for (const x of f) { assert.ok(x.d); assert.deepEqual(x.c, ['search_path=""']); }
 });
 
@@ -617,6 +617,65 @@ test('fune: pausa rifa\' la manche, uscite, squadra vuota, annulla e cancella in
 });
 test('fune e 007 si alternano senza lasciare tracce', async () => {
   const l = await gente(3); await fune(l); si(await host('annulla')); const { v } = await inizia(l); assert.equal(v.fase, 'scelta'); assert.equal(v.partita.squadre, undefined); assert.equal(v.partita.fune, undefined);
+});
+
+// ---------------------------------------------------------------- sfide: bandiere, frecce, mestolo, ritmo
+const mossa = (g, v, valore, t = null) => rpc('sfida', { p_token: g.token, p_giro: `${v.partita.n}.${v.partita.sfida.giro}`, p_valore: valore, p_t: t });
+async function sfida(l, gioco) { si(await host('avvia', { gioco })); let v = await stato(); assert.equal(v.fase, 'sfida_via'); v = await avanti(); assert.equal(v.fase, 'sfida'); return v; }
+// tempo fino a `ms` dall'inizio della fase
+async function finoA(ms) { const v = await stato(); await passa(ms - (v.ora - v.fase_inizio)); return stato(); }
+const segreto = (v) => v.partita.segreto;
+
+test('bandiere: esce chi sbaglia, chi anticipa e chi non risponde; telefoni senza segreti', async () => {
+  const l = await gente(5); let v = await sfida(l, 'bandiere'); const x = segreto(v), g = x.giusto; assert.equal(v.partita.sfida.dati.colori, 2); assert.equal(x.mosse.length, 1); assert.equal(x.mosse[0].f, g);
+  const t = await stato(l[0]); assert.equal(t.partita.segreto, undefined); assert.equal(t.partita.scelte, undefined); assert.ok(!('_' in t.partita));
+  await finoA(1000); si(await mossa(l[0], v, g)); await finoA(x.at + 600); si(await mossa(l[1], v, 1 - g)); si(await mossa(l[2], v, g)); si(await mossa(l[3], v, g)); si(await mossa(l[1], v, g));
+  assert.equal((await stato()).fase, 'sfida'); no(await mossa(l[4], v, 2), 'dati'); no(await mossa(l[4], v, null), 'dati'); await finoA(x.at + 3400); v = await stato(); assert.equal(v.fase, 'sfida_esito');
+  const e = v.partita.sfida.esito; assert.deepEqual(e.motivi, { [l[0].id]: 'presto', [l[1].id]: 'sbaglio', [l[4].id]: 'niente' }); assert.equal(e.fuori.length, 3); assert.equal(v.partita.cerchio.length, 2);
+  no(await mossa(l[2], v, g), 'fase'); await avanti(); v = await avanti(); no(await mossa(l[0], v, 0), 'fase'); await finoA(segreto(v).at + 200); si(await mossa(l[2], v, segreto(v).giusto)); await passa(100); si(await mossa(l[3], v, segreto(v).giusto)); v = await stato(); assert.equal(v.fase, 'sfida_esito');
+  assert.deepEqual(v.partita.sfida.esito.motivi, { [l[3].id]: 'lento' }); v = await avanti(); assert.equal(v.fase, 'vincitore'); assert.equal(v.partita.vincitore, l[2].id); assert.equal(v.partita.perdenti.length, 4); assert.deepEqual(l.map((g) => cuori(v, g)), [2, 2, 3, 2, 2]);
+  v = await avanti(); assert.equal(v.fase, 'premio'); si(await rpc('premio', { p_token: l[2].token, p_tipo: 'ruba', p_bersaglio: l[0].id })); v = await avanti(); assert.equal(v.fase, 'lobby'); assert.equal(cuori(v, l[0]), 1);
+});
+test('bandiere e frecce: domande sempre buone, tempo che scende, tutti sbagliati = tutti salvi', async () => {
+  const l = await gente(2); let v = await sfida(l, 'bandiere'); let finte = 0;
+  for (let k = 1; k <= 25; k++) {
+    const x = segreto(v), m = x.mosse, c = v.partita.sfida.dati.colori; assert.equal(c, Math.min(4, 2 + Math.floor((k - 1) / 2))); assert.ok(m.at(-1).piena && m.at(-1).f === x.giusto && m.at(-1).t === x.at); finte += m.length - 1;
+    for (let i = 0; i < m.length; i++) { assert.ok(m[i].f >= 0 && m[i].f < c); if (i < m.length - 1) assert.ok(!m[i].piena && m[i].f !== x.giusto && m[i + 1].t - m[i].t >= 690); } assert.ok(x.at >= 1600 && x.at < 7500);
+    await finoA(x.at + 300); for (const g of l) si(await mossa(g, v, (x.giusto + 1) % c)); v = await stato(); assert.equal(v.fase, 'sfida_esito'); assert.equal(v.partita.sfida.esito.fuori.length, 0); assert.equal(v.partita.cerchio.length, 2); await avanti(); v = await avanti();
+  }
+  assert.ok(finte > 10); si(await host('annulla')); v = await sfida(l, 'frecce'); let prima = 1e9;
+  for (let k = 1; k <= 12; k++) {
+    const g = segreto(v).giusto, f = v.partita.sfida.dati.frecce; assert.deepEqual([...new Set(f)].sort(), [0, 1, 2, 3].filter((x) => x !== g)); assert.equal(f.length, 3 + Math.min(11, 2 * k - 2)); assert.ok(v.fase_fine - v.fase_inizio <= prima); prima = v.fase_fine - v.fase_inizio;
+    await passa(1000); for (const p of l) si(await mossa(p, v, (g + 1) % 4)); await avanti(); v = await avanti();
+  }
+  assert.ok(prima > 2500 && prima < 3500);
+});
+test('mestolo: colpito chi resta fuori, esce il primo che si nasconde, l\'unico scampato vince', async () => {
+  const l = await gente(5); let v = await sfida(l, 'mestolo'), at = segreto(v).at; assert.ok(at >= 4200 && at <= 10500); assert.equal((await stato(l[0])).partita.segreto, undefined); assert.ok(v.fase_fine - v.fase_inizio > 10500);
+  for (const g of l.slice(0, 4)) si(await mossa(g, v, 1)); await finoA(2000); si(await mossa(l[0], v, 0)); si(await mossa(l[0], v, 1)); await finoA(3000); si(await mossa(l[1], v, 0)); si(await mossa(l[2], v, 0));
+  v = await finoA(at + 800); assert.equal(v.fase, 'sfida_esito'); assert.deepEqual(v.partita.sfida.esito.motivi, { [l[0].id]: 'primo', [l[3].id]: 'colpito', [l[4].id]: 'niente' });
+  await avanti(); v = await avanti(); at = segreto(v).at; si(await mossa(l[1], v, 1)); si(await mossa(l[2], v, 1)); await finoA(at - 500); si(await mossa(l[1], v, 0)); await finoA(at + 750); v = await stato(); assert.deepEqual(v.partita.sfida.esito.motivi, { [l[2].id]: 'colpito' }); v = await avanti(); assert.equal(v.partita.vincitore, l[1].id);
+  si(await host('annulla')); v = await sfida(l, 'mestolo'); for (const g of l) si(await mossa(g, v, 1)); await finoA(1500); for (const g of l) { si(await mossa(g, v, 0)); await passa(30); } v = await stato(); assert.equal(v.fase, 'sfida_esito', 'tutti nascosti: si chiude subito'); assert.deepEqual(v.partita.sfida.esito.motivi, { [l[0].id]: 'primo' });
+});
+test('ritmo: cresce, il migliore aggiunge un colpo, vince chi suona meglio il finale', async () => {
+  const l = await gente(4); let v = await sfida(l, 'ritmo'), note = [];
+  for (let k = 1; k <= 5; k++) {
+    const d = v.partita.sfida.dati; assert.equal(d.note.length, 2 + 2 * k); assert.deepEqual(d.note.slice(0, note.length), note); note = d.note; assert.equal(d.finale, k === 5); for (let i = 1; i < note.length; i++) { const q = note[i][0] - note[i - 1][0]; assert.ok(q === 1 || q === 2); } assert.ok(note.every((n) => n[1] === 0 || n[1] === 1));
+    await finoA(d.ripeti + 3000); si(await mossa(l[0], v, 5000, 4)); si(await mossa(l[1], v, k === 5 ? 9100 : 8000, 4)); si(await mossa(l[2], v, k === 5 ? 9000 : 100, 9)); no(await mossa(l[3], v, 10001), 'dati'); if (k !== 3) si(await mossa(l[3], v, 0, 0)); else v = await finoA(v.fase_fine - v.fase_inizio + 1300);
+    v = await stato(); assert.equal(v.fase, 'sfida_esito'); assert.equal(v.partita.sfida.esito.migliore, l[1].id); assert.equal(v.partita.cerchio.length, 4);
+    if (k === 5) break; no(await mossa(l[0], v, 1), 'fase'); si(await mossa(l[1], v, k % 2)); await avanti(); v = await avanti(); assert.equal(v.partita.sfida.dati.note[2 + 2 * k][1], k % 2);
+  }
+  v = await avanti(); assert.equal(v.fase, 'vincitore'); assert.equal(v.partita.vincitore, l[1].id); assert.deepEqual(l.map((g) => cuori(v, g)), [2, 3, 2, 2]);
+});
+test('sfide: nessuno gioca = annullata; pausa, uscite, elimina, cancella, in tutti e quattro i giochi', async () => {
+  for (const gioco of ['bandiere', 'frecce', 'mestolo', 'ritmo']) {
+    await host('nuova_serata'); await srv.sql('delete from capodanno.avatar'); const l = await gente(5); let v = await sfida(l, gioco);
+    for (let k = 0; k < 40 && v.fase !== 'lobby'; k++) { await passa(v.fase_fine - v.ora + 1500); v = await stato(); } assert.equal(v.fase, 'lobby', gioco); assert.ok(v.giocatori.every((g) => g.cuori === 3));
+    await host('impostazioni', { perde: 'primo' }); v = await sfida(l, gioco); si(await host('pausa')); no(await mossa(l[0], v, 0), 'fase'); await passa(20000); si(await host('riprendi')); v = await stato(); assert.equal(v.fase, 'sfida'); assert.ok(v.ora - v.fase_inizio < 1000);
+    si(await host('elimina', { id: l[0].id })); si(await rpc('esci', { p_token: l[1].token })); no(await mossa(l[0], v, 0), 'fase'); si(await host('cancella', { id: l[2].id })); v = await stato(); assert.equal(v.fase, 'sfida');
+    si(await host('elimina', { id: l[3].id })); v = await stato(); assert.equal(v.fase, 'vincitore', gioco); assert.equal(v.partita.vincitore, l[4].id); assert.equal(v.partita.perdenti.length, 4); assert.equal(cuori(v, l[0]), 2); si(await host('salta')); si(await host('salta')); si(await host('salta')); assert.equal((await stato()).fase, 'lobby');
+    await host('impostazioni', { perde: 'tutti' });
+  }
 });
 
 test('uno stato rovinato non blocca la serata', async () => {
