@@ -22,17 +22,17 @@ test('chi lascia presto scivola, chi tiene no; gli strappi si contano', () => {
   console.log({ bravo, molle, ori }); assert.ok(bravo < .1); assert.ok(molle > 3); assert.ok(ori >= 2);
   assert.deepEqual(spacca(impacca({ ori: 7, scivoli: 12 })), { ori: 7, scivoli: 12 });
 });
-test('una manche dura circa un minuto (15 giocatori di bravura diversa)', () => {
-  const durate = []; const D = Math.max(3.6, 11 / Math.sqrt(7));
+test('una manche dura circa 25 secondi (15 giocatori di bravura diversa)', () => {
+  const durate = []; const D = Math.max(1.9, 5.5 / Math.sqrt(7));
   for (let g = 0; g < 60; g++) {
-    const i = g % 10, seme = g * 131 + 5, r = dadi(g + 1), P = Array.from({ length: 15 }, (_, k) => ({ lato: k % 2, c: contapunti(i, seme), v: gesti(i, seme, k, { errore: 40 + r() * 120, manca: .05 + r() * .2, tiene: .6 + r() * .4, secondi: 121 }), j: 0 }));
-    let fine = 120;
-    for (let t = 0; t < 120000; t += 600) {
+    const i = g % 10, seme = g * 131 + 5, r = dadi(g + 1), P = Array.from({ length: 15 }, (_, k) => ({ lato: k % 2, c: contapunti(i, seme), v: gesti(i, seme, k, { errore: 40 + r() * 120, manca: .05 + r() * .2, tiene: .6 + r() * .4, secondi: 46 }), j: 0 }));
+    let fine = 45;
+    for (let t = 0; t < 45000; t += 600) {
       for (const p of P) while (p.j < p.v.length && p.v[p.j][0] <= t) { const [x, q] = p.v[p.j++]; p.c.avanza(x); if (q === 'giu') p.c.tocca(x); else p.c.lascia(x); }
-      const m = l => { const z = P.filter(p => p.lato === l); return z.reduce((s, p) => s + p.c.punti, 0) / z.length; }, soglia = D * (t > 45000 ? Math.max(.05, 1 - .95 * (t - 45000) / 75000) : 1);
-      if (t >= 15000 && Math.abs(m(0) - m(1)) >= soglia) { fine = t / 1000; break; }
+      const m = l => { const z = P.filter(p => p.lato === l); return z.reduce((s, p) => s + p.c.punti, 0) / z.length; }, soglia = D * (t > 18000 ? Math.max(.05, 1 - .95 * (t - 18000) / 27000) : 1);
+      if (t >= 10000 && Math.abs(m(0) - m(1)) >= soglia) { fine = t / 1000; break; }
     }
     durate.push(fine);
   }
-  durate.sort((a, b) => a - b); const med = durate[30]; console.log('durata: mediana', med, 's, da', durate[3], 'a', durate[56]); assert.ok(med > 35 && med < 80);
+  durate.sort((a, b) => a - b); const med = durate[30]; console.log('durata: mediana', med, 's, da', durate[3], 'a', durate[56]); assert.ok(med > 16 && med < 32);
 });
