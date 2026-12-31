@@ -115,11 +115,34 @@ async function tiro(io) {
 }
 async function arrivi(io) { let g = []; regia.mostra(base('lobby', 0, g)); for (let i = 0; i < N; i++) { await dormi(700); if (io !== recita) return; g = G(i + 1); regia.mostra(base('lobby', 0, g)); } }
 async function bevuta(io) { let g = G(N, i => (i % 3 === 1 ? { cuori: 0, deve_bere: true } : {})); regia.mostra(base('lobby', 0, g)); for (const x of g.filter(x => x.deve_bere)) { await dormi(2200); if (io !== recita) return; g = g.map(y => (y.id === x.id ? { ...y, cuori: 3, shot: y.shot + 1, deve_bere: false } : y)); regia.mostra(base('lobby', 0, g)); } }
-const FILM = { serata, tiro, arrivi, bevuta };
+// Una partita intera di una sfida, con giocatori finti e le stesse regole del server (in piccolo).
+const sfida = gioco => async io => {
+  const g = G(N), tiro = n => Math.floor(Math.random() * n), p = { ...F(g), gioco, squadre: undefined, fune: undefined }; let vivi = ids(g), ritmo = null;
+  const va = async (fase, ms, s, extra = {}) => { if (io !== recita) throw 0; regia.mostra(base(fase, ms, g, { ...p, cerchio: vivi, sfida: s, ...extra })); await dormi(ms); if (io !== recita) throw 0; };
+  for (let giro = +(q.get('giro') || 1); giro < 40; giro++) {
+    const f = Math.max(.45, 1 - .07 * (giro - 1)), scelte = {}, S0 = { giro, dati: null, esito: null }; let dati = {}, x = {}, dura, su = [];
+    if (gioco === 'ritmo') { ritmo ??= [[0, 0]]; while (ritmo.length < 2 + 2 * giro) ritmo.push([ritmo.at(-1)[0] + 1 + tiro(2), +(Math.random() < .4)]); }
+    await va('sfida_via', giro === 1 || giro === +q.get('giro') ? 6000 : 1500, S0);
+    if (gioco === 'bandiere') { const k = Math.min(4, 2 + ((giro - 1) >> 1)), giusto = tiro(k); let t = 1600 + Math.random() * 900; const mosse = []; for (let i = giro === 1 ? 0 : tiro(Math.min(4, giro + 1)); i > 0; i--) { mosse.push({ t, f: (giusto + 1 + tiro(k - 1)) % k, piena: false }); t += 700 + Math.random() * 500; } mosse.push({ t, f: giusto, piena: true }); dati = { colori: k }; x = { giusto, at: t, mosse }; dura = t + 2600 * f; su = vivi.map(id => [id, Math.random() < .13 ? (giusto + 1) % k : giusto, t + 350 + Math.random() * 1500 * f]); }
+    if (gioco === 'frecce') { const giusto = tiro(4), v = [0, 1, 2, 3].filter(d => d !== giusto); for (let i = Math.min(11, 2 * giro - 2); i > 0; i--) v.push((giusto + 1 + tiro(3)) % 4); dati = { da: 900, frecce: v.sort(() => Math.random() - .5) }; x = { giusto }; dura = 900 + 4500 * f; su = vivi.map(id => [id, Math.random() < .13 ? (giusto + 1) % 4 : giusto, 1700 + Math.random() * 3000 * f]); }
+    if (gioco === 'mestolo') { const at = 4200 + Math.random() * 5500; x = { at }; dura = at + 700; su = vivi.flatMap(id => [[id, 1, 200 + Math.random() * 900], [id, 0, 2300 + Math.random() * 8000]]); }
+    if (gioco === 'ritmo') { const L = ritmo.at(-1)[0], rip = 1300 + (L + 1) * 290 + 1900; dati = { passo: 290, note: [...ritmo], ascolta: 1300, ripeti: rip, finale: giro >= 5 }; dura = rip + L * 290 + 1300; su = vivi.map(id => [id, 2500 + tiro(7400), dura - 500 + Math.random() * 300]); }
+    if (io !== recita) return; const t0 = oraServer(), v = () => ({ ...base('sfida', dura, g, { ...p, cerchio: vivi, sfida: { ...S0, dati }, segreto: x, scelte: { ...scelte } }), fase_inizio: t0, fase_fine: t0 + dura });
+    su.sort((a, b) => a[2] - b[2]); regia.mostra(v());
+    for (let t; (t = oraServer() - t0) < dura;) { let c = false; while (su[0]?.[2] <= t) { const [id, val, ms] = su.shift(); scelte[id] = { v: val, t: ms }; c = true; } if (c) regia.mostra(v()); await dormi(150); if (io !== recita) return; }
+    const motivi = {}; let migliore = null; const ord = [...vivi].sort((a, b) => scelte[b]?.t - scelte[a]?.t);
+    if (gioco === 'ritmo') migliore = [...vivi].sort((a, b) => scelte[b].v - scelte[a].v)[0];
+    else { for (const id of vivi) { const s = scelte[id]; if (!s) motivi[id] = 'niente'; else if (gioco === 'mestolo' ? s.v === 1 : s.v !== x.giusto) motivi[id] = gioco === 'mestolo' ? 'colpito' : 'sbaglio'; } if (gioco === 'mestolo') { const giu = ord.filter(id => scelte[id]?.v === 0); if (giu.length > 1) motivi[giu.at(-1)] = 'primo'; } if (!Object.keys(motivi).length) motivi[ord[0]] = 'lento'; if (Object.keys(motivi).length === vivi.length) for (const k in motivi) delete motivi[k]; }
+    const prima = vivi, fuori = Object.keys(motivi); vivi = vivi.filter(id => !fuori.includes(id));
+    await va('sfida_esito', gioco === 'ritmo' ? 5500 : 4000, { ...S0, dati, esito: { fuori, motivi, segreto: x, scelte, prima, migliore } });
+    if (dati.finale || vivi.length === 1) { const id = migliore || vivi[0]; vivi = [id]; await va('vincitore', 6000, S0, { vincitore: id, perdenti: ids(g).filter(y => y !== id) }); return; }
+  }
+};
+const FILM = { 'babbo dice': sfida('bandiere'), 'non guardare': sfida('frecce'), mestolata: sfida('mestolo'), 'a ritmo': sfida('ritmo'), serata, tiro, arrivi, bevuta };
 
 function vai() {
   const io = ++recita; if ($('quanti')) { $('quanti').textContent = N; $('scena').value = scena; $('melodia').value = scena === 'tiro' ? q.get('brano') || '' : ''; }
-  history.replaceState(null, '', `?scena=${encodeURIComponent(scena)}&n=${N}${['brano', 'seme', 'pos', 'eta'].map(k => (q.get(k) ? `&${k}=${q.get(k)}` : '')).join('')}${pulito ? '&pulito' : ''}${q.get('svelto') ? `&svelto=${q.get('svelto')}` : ''}`);
+  history.replaceState(null, '', `?scena=${encodeURIComponent(scena)}&n=${N}${['brano', 'seme', 'pos', 'eta', 'giro'].map(k => (q.get(k) ? `&${k}=${q.get(k)}` : '')).join('')}${pulito ? '&pulito' : ''}${q.get('svelto') ? `&svelto=${q.get('svelto')}` : ''}`);
   regia.chiave = null; if (FILM[scena]) FILM[scena](io).catch(() => {}); else regia.mostra((PROVE[scena] || PROVE.lobby)(/^(lobby|bere)/.test(scena) ? N : Math.max(2, N)));
 }
 if (!pulito) {

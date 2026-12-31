@@ -7,6 +7,7 @@ import { SCENE } from './scene.js';
 import { qrcode } from '../comune/qrcode.mjs';
 
 const FONDALE = { squadre: 'cenone', fune_via: 'cenone', fune: 'cenone', fune_esito: 'cenone', lobby: 'salotto', raduno: 'terrazza', scelta: 'terrazza', esito: 'terrazza', duello_passi: 'west', duello_attesa: 'west', duello_esito: 'west', vincitore: 'palco', premio: 'palco', premio_scena: 'palco' };
+const CASA = { bandiere: 'palco', frecce: 'terrazza', mestolo: 'cenone', ritmo: 'palco' };   // le sfide hanno le stesse fasi, ma ognuna il suo posto
 const BRANO = { lobby: 'lobby', squadre: 'lobby', raduno: 'teso', scelta: 'teso', esito: 'teso', duello_passi: 'west' };
 export const div = (cls, testo) => { const d = document.createElement('div'); d.className = cls; if (testo != null) d.textContent = testo; return d; };
 export const oggetto = (nome, cls = '') => { const d = div(`ogg ${cls}`); d.innerHTML = OGGETTI[nome](); return d; };
@@ -74,7 +75,7 @@ export class Regia {
     const prima = this.vista; this.vista = v;
     const pt = v.partita, servono = new Set();
     if (pt && v.fase !== 'lobby') {
-      for (const id of [...(pt.cerchio || []), ...(pt.esito?.cerchio_prima || []), ...(pt.perdenti || []), pt.vincitore, pt.premio?.bersaglio, pt.duello?.a, pt.duello?.b]) if (id) servono.add(id);
+      for (const id of [...(pt.cerchio || []), ...(pt.esito?.cerchio_prima || []), ...(pt.sfida?.esito?.prima || []), ...(pt.perdenti || []), pt.vincitore, pt.premio?.bersaglio, pt.duello?.a, pt.duello?.b]) if (id) servono.add(id);
     }
     const cambi = this.persone.sincronizza(v.giocatori || [], servono);
     const n = String((v.giocatori || []).filter(g => !g.uscito).length);
@@ -84,7 +85,7 @@ export class Regia {
     const eraPausa = this.pausa; this.pausa = !!v.pausa;
 
     if (this.pausa || !['fune_via', 'fune'].includes(v.fase)) this.suoni.fermaFune();
-    const chiave = [v.fase, pt?.n ?? '', v.fase === 'scelta' || v.fase === 'esito' ? pt?.turno : '', v.fase.startsWith('duello') ? pt?.duello?.giro : v.fase.startsWith('fune') ? pt?.fune?.manche : ''].join('|');
+    const chiave = [v.fase, pt?.n ?? '', v.fase === 'scelta' || v.fase === 'esito' ? pt?.turno : '', v.fase.startsWith('duello') ? pt?.duello?.giro : v.fase.startsWith('fune') ? pt?.fune?.manche : v.fase.startsWith('sfida') ? pt?.sfida?.giro : ''].join('|');
     let nuova = chiave !== this.chiave;
     if (!nuova && this.copione && v.fase !== 'lobby') {
       const salto = v.fase_inizio - this.copione.inizio;     // dopo una pausa la fase puo' essere slittata o ripartita
@@ -103,7 +104,7 @@ export class Regia {
     this.copione = null; this.scena = null; this.chiave = chiave; this.palco.classList.remove('scossa');
     if (v.fase === 'lobby' || v.fase === 'raduno') this.particelle.svuota();   // niente coriandoli sul QR
     const partita = v.partita?.n ?? null; if (partita !== this._partita) { this._partita = partita; this.posti.clear(); }
-    try { this.fondale(FONDALE[v.fase] || 'salotto'); this.suoni.musica(BRANO[v.fase] || null); } catch (e) { console.error(e); }
+    try { const sfida = v.fase.startsWith('sfida'), g = v.partita?.gioco; this.fondale((sfida ? CASA[g] : FONDALE[v.fase]) || 'salotto'); this.suoni.musica((sfida ? (g === 'ritmo' ? null : 'teso') : BRANO[v.fase]) || null); } catch (e) { console.error(e); }
     const fa = SCENE[v.fase]; if (!fa) return;
     const c = this.copione = new Copione(this, v);
     try { this.scena = fa(this, c, v, prima, cambi) || {}; } catch (e) { console.error(e); }

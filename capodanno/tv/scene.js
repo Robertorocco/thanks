@@ -2,6 +2,7 @@
 // Ogni scena dichiara tutto quello che serve (chi c'e', dove, con che indicatori): cosi' si puo' arrivare da qualunque altra fase, o a meta'.
 import { div, oggetto } from './regia.js';
 import * as D from './disposizioni.js';
+import { sfidaVia, sfida, sfidaEsito } from './sfide.js';
 import { squadre, funeVia, fune, funeEsito, SQUADRE } from './fune.js';
 
 export const nudo = { umore: 'normale', cuori: null, contaShot: false, colpi: null, kill: null, scudo: false, evidenzia: false, nome: true, scelto: false, cappello: null };
@@ -395,4 +396,4 @@ function ciabatta(r, c, v, re, vit) {
   return {};
 }
 
-export const SCENE = { squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };
+export const SCENE = { sfida_via: sfidaVia, sfida, sfida_esito: sfidaEsito, squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };

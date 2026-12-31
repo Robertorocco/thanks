@@ -202,6 +202,20 @@ body[data-vista=fune] #sfondo{background:linear-gradient(#123b3f,#1f6a5c)}
 .voto.bene{color:var(--verde)}.voto.oro{color:var(--oro)}.voto.male{color:#ff6b74}
 .batti .guarda{font-size:20px;gap:8px}.batti .guarda .ico{width:30px;height:30px}
 
+/* ---- sfide: Babbo dice, Non guardare, La mestolata, A ritmo ---- */
+.sfida .titolo{font-size:clamp(30px,9.5vw,44px);margin:2px 0 0;min-height:1.15em}.sfida .sotto{margin:4px 8px 0;text-align:center;font:400 20px/1.2 var(--titolo);min-height:1.2em}
+.sfida .scena{margin:0 -12px;overflow:hidden;min-height:0}.sfida .posto.io{--alto:min(84cqh,62cqw);bottom:12cqh}
+.sfida .comandi{flex:none;position:relative;z-index:2;height:58dvh;margin:0 -12px calc(var(--giu)*-1 - 20px);padding:14px 14px calc(var(--giu) + 26px);background:var(--notte);border-top:var(--bordo);display:grid;gap:12px;touch-action:none;-webkit-touch-callout:none}
+.sfida .comandi button{position:relative;display:grid;place-items:center;border:5px solid var(--contorno);border-radius:28px;box-shadow:0 7px 0 var(--contorno),inset 0 5px 0 rgba(255,255,255,.28);touch-action:none;font:400 34px/1 var(--titolo);min-width:0;min-height:0}
+.sfida .comandi button svg{width:min(26vw,15dvh);height:min(26vw,15dvh);overflow:visible;pointer-events:none}
+.sfida .comandi button.giu{transform:translateY(5px);box-shadow:0 2px 0 var(--contorno)}
+.sfida .spenti button{filter:grayscale(.75) brightness(.55)}.sfida .fatto button{filter:grayscale(.8) brightness(.45)}.sfida .fatto button.mio{filter:none;outline:6px solid var(--panna);outline-offset:-2px}
+.g-bandiere .comandi{grid-template-columns:1fr 1fr}
+.g-frecce .comandi{grid-template:repeat(3,1fr)/repeat(3,1fr)}.g-frecce .comandi button{background:#2f63b8}.g-frecce .comandi button svg{width:min(17vw,11dvh);height:min(17vw,11dvh)}
+.g-frecce button[data-v="0"]{grid-area:1/2}.g-frecce button[data-v="1"]{grid-area:2/3}.g-frecce button[data-v="2"]{grid-area:3/2}.g-frecce button[data-v="3"]{grid-area:2/1}
+.g-mestolo .comandi button{background:#8a5426;font-size:52px;border-radius:44px}.g-mestolo .comandi button.giu{background:var(--verde);color:var(--contorno)}
+.g-ritmo .comandi{grid-template-columns:1fr 1fr}.g-ritmo .comandi button{background:#c42b3f;align-content:center;gap:12px;font-size:24px}.g-ritmo .comandi button[data-v="1"]{background:#c98a12}.g-ritmo .comandi button svg{width:min(34vw,20dvh);height:min(34vw,20dvh)}
+
 /* ---- finale e premio ---- */
 .finale .sotto{margin:8px 0 0;text-align:center;font:400 24px var(--titolo);min-height:1.2em}
 .finale .scena{margin:0 -12px;overflow:hidden}
@@ -259,7 +273,9 @@ body[data-vista=fune] #sfondo{background:linear-gradient(#123b3f,#1f6a5c)}
 .carte-gioco{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .carta-gioco{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:128px;border:var(--bordo);border-radius:24px;font-family:var(--titolo);font-size:17px}
 .carta-gioco b{font-weight:400;font-size:30px;line-height:1}
-.c007{grid-column:1/3;min-height:168px;background:var(--rosso);box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25)}.c007 .ico{width:84px;height:84px}.c007 b{font-size:50px}.c007 span{font-size:22px}
+.carta-gioco{min-height:112px}.c007,.cfune{min-height:134px}.csfida{color:#fff4dc;box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25)}.csfida .ico{width:50px;height:50px}.csfida b{font-size:23px;text-align:center}.csfida:active{transform:translateY(4px);box-shadow:0 2px 0 var(--contorno)}
+.c-bandiere{background:#a3172b}.c-frecce{background:#2f63b8}.c-mestolo{background:#8a5426}.c-ritmo{background:#7a48ec}
+.c007{background:var(--rosso);box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25)}.c007 .ico{width:84px;height:84px}.c007 b{font-size:50px}.c007 span{font-size:22px}
 .c007:active{transform:translateY(4px);box-shadow:0 2px 0 var(--contorno)}
 .cfune{background:#1f7a5c;box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25)}.cfune .ico{width:58px;height:58px}.cfune:active{transform:translateY(4px);box-shadow:0 2px 0 var(--contorno)}
 .presto{background:var(--notte);opacity:.55}.presto .ico{width:44px;height:44px}

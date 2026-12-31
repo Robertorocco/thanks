@@ -90,6 +90,7 @@ update capodanno.config set durate = '{
   "passi": 8000, "segnale_min": 2000, "segnale_max": 7000, "reazione": 8000, "attesa_altro": 1200, "indietro": 1500,
   "duello_esito": 5000, "vincitore": 6000, "premio": 20000, "scena": 6500, "scena_nessuno": 3000,
   "squadre": 7000, "fune_via": 4500, "fune_min": 15000, "fune_giro": 45000, "fune_max": 120000, "fune_esito": 7000,
+  "sfida_via": 6000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
   "offline": 8000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
 
 alter table capodanno.config enable row level security;
@@ -210,15 +211,15 @@ create or replace function capodanno.ricalcola(s capodanno.tavolo, p_adesso bigi
 language plpgsql volatile set search_path = '' as $$
 declare v_attivi int; v_mancano int; v_scelte int;
 begin
-  if s.fase <> 'scelta' then return s; end if;
-  select count(*), count(*) filter (where g.online and not s.scelte ? c.id), count(*) filter (where s.scelte ? c.id)
+  if s.fase not in ('scelta', 'sfida') then return s; end if;
+  select count(*), count(*) filter (where g.online and (not s.scelte ? c.id or (s.partita ->> 'gioco' = 'mestolo' and (s.scelte #>> array[c.id, 'v'])::int = 1))), count(*) filter (where s.scelte ? c.id)
     into v_attivi, v_mancano, v_scelte
     from unnest(capodanno.lista(s.partita -> 'cerchio')) c(id)
     left join capodanno.giocatore g on g.id = c.id::uuid
     where not coalesce(s.partita #> '{_,fuori}' ? c.id, false);
   if v_attivi <= 1 or (v_mancano = 0 and v_scelte > 0) then
     s.scadenza := p_adesso;
-  else
+  elsif s.fase = 'scelta' then  -- una sfida tiene la scadenza che ha gia'
     s.scadenza := s.fase_fine + case when v_mancano > 0 then capodanno.dur('tolleranza') else 0 end;
   end if;
   return s;
@@ -256,7 +257,7 @@ create or replace function capodanno.vince(s capodanno.tavolo, p_id text, p_iniz
 language plpgsql volatile set search_path = '' as $$
 declare v_perdenti text[]; v_tolti text[];
 begin
-  v_perdenti := capodanno.lista(s.partita #> case when s.perde = 'primo' and s.partita ->> 'gioco' <> 'fune' then '{_,primi}'::text[] else '{_,eliminati}' end);
+  v_perdenti := capodanno.lista(s.partita #> case when s.perde = 'primo' and s.partita ->> 'gioco' = '007' then '{_,primi}'::text[] else '{_,eliminati}' end);
   with t as (update capodanno.giocatore set cuori = cuori - 1 where id = any (v_perdenti::uuid[]) and cuori > 0 returning id)
     select coalesce(array_agg(id::text), '{}') into v_tolti from t;
   s.partita := s.partita || jsonb_build_object('vincitore', p_id, 'perdenti', to_jsonb(v_perdenti),
@@ -437,6 +438,135 @@ begin
   return capodanno.fase(s, 'fune_esito', p_inizio, capodanno.dur('fune_esito'));
 end $$;
 
+-- ---------------------------------------------------------------- sfide: bandiere, frecce, mestolo, ritmo
+-- Quattro giochi con lo stesso motore: sfida_via (si annuncia) -> sfida (si gioca) -> sfida_esito -> un altro giro, finche' resta uno solo.
+-- partita.sfida = {giro, dati, esito, ritmo}; il gioco e' partita.gioco.
+--   bandiere  dati {colori 2..4}; segreto {at, mosse:[{t, f, piena}]}: finte e poi la bandierina vera, alzata a `at`
+--   frecce    dati {da, frecce:[0 su 1 destra 2 giu 3 sinistra]}: giusta e' la direzione che manca
+--   mestolo   dati {}; segreto {at}: quando cade
+--   ritmo     dati {passo, note:[[passo, suono 0|1]], ascolta, ripeti, finale}; il voto lo da' il telefono (0..10000). Non si esce: alla fine vince chi suona meglio tutto
+-- scelte = {id:{v,t}}, t in ms dall'inizio della fase misurati dal telefono (ritmo: t = tocchi). Mestolo: v 1 testa fuori, 0 nascosto a t.
+-- _.segreto e' la risposta: la vedono solo la TV e il server.
+
+create or replace function capodanno.sfida_via(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_vivi int; v_giro int := coalesce((s.partita #>> '{sfida,giro}')::int, 0) + 1; v_ritmo jsonb := s.partita #> '{sfida,ritmo}'; v_suono int; v_ultimo int;
+begin
+  if s.partita ->> 'gioco' = 'ritmo' then
+    if jsonb_typeof(v_ritmo) is distinct from 'array' then
+      v_ritmo := '[[0,0]]';
+      for i in 1..3 loop v_ritmo := v_ritmo || jsonb_build_array(jsonb_build_array((v_ritmo #>> '{-1,0}')::int + 1 + floor(random() * 2)::int, (random() < 0.4)::int)); end loop;
+    else  -- un colpo lo sceglie il migliore, uno il caso
+      v_suono := (s.scelte #>> array[s.partita #>> '{sfida,esito,migliore}', 'v'])::int;
+      foreach v_ultimo in array array[coalesce(v_suono, (random() < 0.5)::int), (random() < 0.4)::int] loop
+        v_ritmo := v_ritmo || jsonb_build_array(jsonb_build_array((v_ritmo #>> '{-1,0}')::int + 1 + floor(random() * 2)::int, v_ultimo));
+      end loop;
+    end if;
+  end if;
+  s.partita := capodanno.togli(s.partita, capodanno.lista(s.partita #> '{_,fuori}'));
+  s.partita := jsonb_set(s.partita, '{_,fuori}', '[]');
+  v_vivi := jsonb_array_length(s.partita -> 'cerchio');
+  if v_vivi = 0 or (s.partita #>> '{_,vuote}')::int >= 3 then return capodanno.in_lobby(s, p_inizio); end if;  -- non gioca piu' nessuno: annullata
+  if v_vivi = 1 then return capodanno.vince(s, s.partita #>> '{cerchio,0}', p_inizio); end if;
+  s.partita := s.partita || jsonb_build_object('sfida', jsonb_build_object('giro', v_giro, 'dati', null, 'esito', null, 'ritmo', v_ritmo),
+    '_', (s.partita -> '_') || jsonb_build_object('segreto', null));
+  return capodanno.fase(s, 'sfida_via', p_inizio, capodanno.dur(case when v_giro = 1 then 'sfida_via' else 'sfida_ancora' end));
+end $$;
+
+create or replace function capodanno.sfida_parte(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_gioco text := s.partita ->> 'gioco'; v_giro int := (s.partita #>> '{sfida,giro}')::int; v_u numeric := capodanno.dur('secondo') / 1000.0;  -- v_u < 1 solo nelle prove veloci
+  d jsonb := '{}'; x jsonb := '{}'; g int; h int; k int; v_t numeric; v_max bigint; v_tempo numeric;
+begin
+  v_tempo := greatest(0.45, 1 - 0.07 * (v_giro - 1));  -- ogni giro un po' meno tempo
+  if v_gioco = 'bandiere' then
+    k := least(4, 2 + (v_giro - 1) / 2); g := floor(random() * k)::int;
+    d := jsonb_build_object('colori', k); x := '[]'; v_t := 1600 + random() * 900; h := g;
+    for i in 1..case when v_giro = 1 then 0 else floor(random() * least(4, v_giro + 1))::int end loop
+      h := (h + 1 + floor(random() * (k - 1))::int) % k;
+      if h <> g or k > 2 then
+        if h = g then h := (h + 1) % k; end if;
+        x := x || jsonb_build_object('t', round(v_t), 'f', h, 'piena', false); v_t := v_t + 700 + random() * 500;
+      end if;
+    end loop;
+    x := x || jsonb_build_object('t', round(v_t), 'f', g, 'piena', true);
+    x := jsonb_build_object('giusto', g, 'at', round(v_t * v_u), 'mosse', x);
+    v_max := (9000 * v_u)::bigint;
+    s := capodanno.fase(s, 'sfida', p_inizio, v_max);
+    s.scadenza := p_inizio + ((v_t + 2600 * v_tempo) * v_u)::bigint + capodanno.dur('tolleranza');
+  elsif v_gioco = 'frecce' then
+    g := floor(random() * 4)::int; x := jsonb_build_object('giusto', g);
+    d := jsonb_build_object('da', capodanno.dur('sfida_da'), 'frecce', (select jsonb_agg(q.f order by random()) from (
+      select f from generate_series(0, 3) f where f <> g
+      union all select (g + 1 + floor(random() * 3)::int) % 4 from generate_series(1, least(11, v_giro * 2 - 2))) q));
+    s := capodanno.fase(s, 'sfida', p_inizio, capodanno.dur('sfida_da') + (4500 * v_tempo * v_u)::bigint);
+    s.scadenza := s.fase_fine + capodanno.dur('tolleranza');
+  elsif v_gioco = 'mestolo' then
+    v_t := (4200 + random() * greatest(2500, 6300 - 300 * v_giro)) * v_u; x := jsonb_build_object('at', round(v_t));
+    s := capodanno.fase(s, 'sfida', p_inizio, (10800 * v_u)::bigint);  -- il massimo possibile: quella vera direbbe ai telefoni quando cade
+    s.scadenza := p_inizio + v_t::bigint + capodanno.dur('tolleranza');
+  else
+    k := (s.partita #>> '{sfida,ritmo,-1,0}')::int;
+    v_t := (1300 + (k + 1) * 290 + 1900) * v_u;  -- fine dell'ascolto piu' il conto alla rovescia
+    d := jsonb_build_object('passo', round(290 * v_u), 'note', s.partita #> '{sfida,ritmo}', 'ascolta', round(1300 * v_u), 'ripeti', round(v_t), 'finale', v_giro >= 5);
+    s := capodanno.fase(s, 'sfida', p_inizio, (v_t + (k * 290 + 1100) * v_u)::bigint);
+    s.scadenza := s.fase_fine + capodanno.dur('tolleranza') + (500 * v_u)::bigint;
+  end if;
+  s.partita := jsonb_set(jsonb_set(s.partita, '{sfida,dati}', d), '{_,segreto}', x);
+  return s;
+end $$;
+
+-- Esce chi sbaglia; se non sbaglia nessuno, il piu' lento (mestolo: il primo che si nasconde, sempre). Se sbagliano tutti non esce nessuno.
+create or replace function capodanno.sfida_risolvi(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_gioco text := s.partita ->> 'gioco'; x jsonb := s.partita #> '{_,segreto}'; g int := (x ->> 'giusto')::int; v_at numeric := (x ->> 'at')::numeric; v_scelte jsonb := s.scelte; v_vuota boolean;
+  c text[]; n int; v_fuori text[] := '{}'; v_motivi jsonb := '{}'; v_primo text; v_migliore text; v_finale boolean := coalesce((s.partita #>> '{sfida,dati,finale}')::boolean, false);
+begin
+  s.partita := capodanno.togli(s.partita, capodanno.lista(s.partita #> '{_,fuori}'));
+  s.partita := jsonb_set(s.partita, '{_,fuori}', '[]');
+  c := capodanno.lista(s.partita -> 'cerchio'); n := cardinality(c);
+  if n < 2 then return capodanno.sfida_via(s, p_inizio); end if;
+  select not exists (select 1 from unnest(c) q where v_scelte ? q) into v_vuota;
+  if v_gioco = 'ritmo' then
+    select q into v_migliore from unnest(c) q where v_scelte ? q order by (v_scelte #>> array[q, 'v'])::int desc, random() limit 1;
+  else
+    if v_gioco = 'mestolo' then
+      -- il primo che si e' nascosto, se non e' l'unico scampato
+      select case when count(*) > 1 then (array_agg(q order by (v_scelte #>> array[q, 't'])::numeric, random()))[1] end into v_primo from unnest(c) q
+        where (v_scelte #>> array[q, 'v'])::int = 0 and (v_scelte #>> array[q, 't'])::numeric < v_at;
+    end if;
+    select coalesce(array_agg(id), '{}'), coalesce(jsonb_object_agg(id, motivo), '{}') into v_fuori, v_motivi from (
+      select q as id, case when not v_scelte ? q then 'niente'
+          when v_gioco = 'mestolo' then case when (v_scelte #>> array[q, 'v'])::int = 1 or (v_scelte #>> array[q, 't'])::numeric >= v_at then 'colpito' when q = v_primo then 'primo' end
+          when v_gioco = 'bandiere' and (v_scelte #>> array[q, 't'])::numeric < v_at then 'presto'
+          when (v_scelte #>> array[q, 'v'])::int <> g then 'sbaglio' end as motivo
+        from unnest(c) q) m where motivo is not null;
+    if cardinality(v_fuori) = n then v_fuori := '{}';
+    elsif cardinality(v_fuori) = 0 then
+      select array[q], jsonb_build_object(q, 'lento') into v_fuori, v_motivi from unnest(c) q order by (v_scelte #>> array[q, 't'])::numeric desc, random() limit 1;
+    end if;
+    s.partita := capodanno.togli(s.partita, v_fuori);
+  end if;
+  s.partita := jsonb_set(s.partita, '{sfida,esito}', jsonb_build_object('fuori', to_jsonb(v_fuori), 'motivi', v_motivi, 'segreto', x, 'scelte', v_scelte, 'prima', to_jsonb(c), 'migliore', v_migliore));
+  s.partita := jsonb_set(s.partita, '{_,vuote}', to_jsonb(case when v_vuota then coalesce((s.partita #>> '{_,vuote}')::int, 0) + 1 else 0 end));
+  return capodanno.fase(s, 'sfida_esito', p_inizio, capodanno.dur(case when v_gioco = 'ritmo' then 'ritmo_esito' else 'sfida_esito' end));
+end $$;
+
+-- Dopo l'esito: un altro giro, o il vincitore del ritmo.
+create or replace function capodanno.sfida_dopo(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_id text := s.partita #>> '{sfida,esito,migliore}';
+begin
+  if s.partita ->> 'gioco' = 'ritmo' and (s.partita #>> '{sfida,dati,finale}')::boolean then
+    if v_id is null then return capodanno.in_lobby(s, p_inizio); end if;
+    if s.partita -> 'cerchio' ? v_id and not s.partita #> '{_,fuori}' ? v_id then
+      s.partita := capodanno.togli(s.partita, array(select q from unnest(capodanno.lista(s.partita -> 'cerchio')) q where q <> v_id));
+      return capodanno.vince(s, v_id, p_inizio);
+    end if;
+  end if;
+  return capodanno.sfida_via(s, p_inizio);
+end $$;
+
 -- Applica il premio e fa partire la scena.
 create or replace function capodanno.scena(s capodanno.tavolo, p_tipo text, p_bersaglio uuid, p_inizio bigint) returns capodanno.tavolo
 language plpgsql volatile set search_path = '' as $$
@@ -483,6 +613,9 @@ begin
         return capodanno.fune_fine(s, s.partita #>> '{fune,vince}', p_inizio);
       end if;
       return capodanno.fune_via(s, p_inizio, (s.partita #>> '{fune,manche}')::int + 1);
+    when 'sfida_via' then return capodanno.sfida_parte(s, p_inizio);
+    when 'sfida' then return capodanno.sfida_risolvi(s, p_inizio);
+    when 'sfida_esito' then return capodanno.sfida_dopo(s, p_inizio);
     when 'duello_esito' then return capodanno.vince(s, s.partita #>> '{duello,vincitore}', p_inizio);
     when 'vincitore', 'premio' then
       v_id := (s.partita ->> 'vincitore')::uuid;
@@ -552,7 +685,7 @@ begin
     end if;
     return s;
   end if;
-  if s.fase in ('raduno', 'scelta', 'esito') then
+  if s.fase in ('raduno', 'scelta', 'esito', 'sfida_via', 'sfida', 'sfida_esito') then
     -- durante la scelta i vicini non devono cambiare: esce alla fine del turno
     if s.partita -> 'cerchio' ? v and not s.partita #> '{_,fuori}' ? v then
       s.partita := jsonb_set(s.partita, '{_,fuori}', (s.partita #> '{_,fuori}') || to_jsonb(v));
@@ -598,8 +731,9 @@ begin
       from capodanno.giocatore g join capodanno.avatar a on a.id = g.id
       where g.dentro or t.partita -> 'stato' ? g.id::text or t.partita #>> '{premio,bersaglio}' = g.id::text), '[]'),
     'partita', (t.partita - '_')
-      || jsonb_build_object('mia_scelta', case when t.fase = 'scelta' then t.scelte -> p_io::text end)
+      || jsonb_build_object('mia_scelta', case when t.fase in ('scelta', 'sfida') then t.scelte -> p_io::text end)
       || case when t.fase = 'fune' then jsonb_build_object('mio_tiro', t.partita #> array['_', 'tiri', p_io::text]) else '{}' end
+      || case when t.fase = 'sfida' and p_io is null then jsonb_build_object('scelte', t.scelte, 'segreto', t.partita #> '{_,segreto}') else '{}' end
       || case when t.fase = 'duello_attesa' and p_io is null then jsonb_build_object('duello',
            (t.partita -> 'duello') || jsonb_build_object('segnale_at', t.partita #> '{_,segnale}')) else '{}' end)
   end into strict r from capodanno.tavolo t where t.id = 1;
@@ -867,6 +1001,39 @@ begin
 exception when others then return capodanno.guasto('tira', sqlerrm);
 end $$;
 
+-- La mossa di una sfida. Si puo' ripetere: vale la prima (mestolo: testa fuori, poi nascosto, e non si torna su).
+-- Nel ritmo, durante l'esito, il migliore sceglie qui il suono del colpo in piu'.
+create or replace function public.sfida(p_token text default null, p_giro text default null, p_valore text default null, p_t text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v text; v_adesso bigint; v_valore int := capodanno.in_intero(p_valore); v_t int := capodanno.in_intero(p_t); v_ora int; v_gioco text; v_max int; v_prima jsonb;
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  v := v_io::text;
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  v_gioco := s.partita ->> 'gioco';
+  if s.pausa or p_giro is distinct from (s.partita ->> 'n') || '.' || (s.partita #>> '{sfida,giro}')
+     or not (s.fase = 'sfida' or (s.fase = 'sfida_esito' and v_gioco = 'ritmo' and s.partita #>> '{sfida,esito,migliore}' = v)) then
+    return capodanno.errore('fase', case when s.pausa then 'Il gioco è in pausa' else 'Troppo tardi!' end);
+  end if;
+  if not s.partita -> 'cerchio' ? v or s.partita #> '{_,fuori}' ? v then return capodanno.errore('fase', 'Non sei in gioco'); end if;
+  v_max := case when s.fase = 'sfida_esito' then 1 when v_gioco = 'bandiere' then (s.partita #>> '{sfida,dati,colori}')::int - 1 when v_gioco = 'frecce' then 3 when v_gioco = 'ritmo' then 10000 else 1 end;
+  if v_valore is null or v_valore not between 0 and v_max then return capodanno.errore('dati', 'Mossa non valida'); end if;
+  if v_gioco <> 'ritmo' then  -- il momento lo dice il telefono, ma al massimo un secondo e mezzo prima dell'arrivo
+    v_ora := v_adesso - s.fase_inizio;
+    v_t := greatest(0, v_ora - 1500, least(coalesce(v_t, v_ora), v_ora));
+  end if;
+  v_prima := s.scelte -> v;
+  if v_prima is null or (v_gioco = 'mestolo' and (v_prima ->> 'v')::int = 1 and v_valore = 0) then
+    s.scelte := s.scelte || jsonb_build_object(v, jsonb_build_object('v', v_valore, 't', coalesce(v_t, 0)));
+    s := capodanno.salva(capodanno.avanza(capodanno.ricalcola(s, v_adesso), v_adesso));
+  end if;
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('sfida', sqlerrm);
+end $$;
+
 create or replace function public.premio(p_token text default null, p_tipo text default null, p_bersaglio text default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare s capodanno.tavolo; v_io uuid; v_adesso bigint; v_b uuid := capodanno.in_uuid(p_bersaglio);
@@ -969,7 +1136,7 @@ begin
     when 'avvia' then
       if s.fase <> 'lobby' then return capodanno.errore('fase', 'C''è già una partita in corso'); end if;
       v_gioco := coalesce(d ->> 'gioco', '007');
-      if v_gioco not in ('007', 'fune') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
+      if v_gioco not in ('007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
       if coalesce(d ->> 'forza', '') <> 'true' and exists (select 1 from capodanno.giocatore where dentro and cuori = 0) then
         return capodanno.errore('shot', 'Qualcuno deve ancora bere lo shot');
       end if;
@@ -989,6 +1156,9 @@ begin
           'fune', '{"manche":0,"vinte":{"a":0,"b":0},"brano":null,"seme":null,"pos":0,"tiri":{},"vince":null}'::jsonb,
           '_', (s.partita -> '_') || '{"tiri":{},"somma":{},"mostrato":0}'::jsonb);
         s := capodanno.fase(s, 'squadre', v_adesso, capodanno.dur('squadre'));
+      elsif v_gioco <> '007' then
+        s.partita := s.partita || jsonb_build_object('sfida', null, '_', (s.partita -> '_') || '{"vuote":0,"segreto":null}'::jsonb);
+        s := capodanno.sfida_via(s, v_adesso);
       else
         s := capodanno.fase(s, 'raduno', v_adesso, capodanno.dur('raduno'));
       end if;
@@ -1004,6 +1174,8 @@ begin
           s := capodanno.duello(s, v_adesso, (s.partita #>> '{duello,giro}')::int);
         elsif s.fase = 'fune' then  -- la musica non si riprende a meta': la manche ricomincia da capo
           s := capodanno.fune_via(s, v_adesso, (s.partita #>> '{fune,manche}')::int);
+        elsif s.fase = 'sfida' then  -- il giro ricomincia, con una domanda nuova
+          s := capodanno.sfida_parte(s, v_adesso);
         else
           s.fase_inizio := s.fase_inizio + v_adesso - s.pausa_da;
           s.fase_fine := s.fase_fine + v_adesso - s.pausa_da;
@@ -1017,7 +1189,7 @@ begin
       s := capodanno.passo(s, v_adesso);
 
     when 'elimina' then
-      if s.fase not in ('raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito') then
+      if s.fase not in ('raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito') then
         return capodanno.errore('fase', 'Adesso non si può eliminare nessuno');
       end if;
       if not s.partita -> 'cerchio' ? v_id::text then return capodanno.errore('bersaglio', 'Non è in gioco'); end if;
@@ -1079,7 +1251,7 @@ do $$
 declare f text;
 begin
   foreach f in array array['stato(text,text,text)', 'crea_avatar(text,text,text,text,text,text,text,text)', 'lista_avatar(text)',
-    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)', 'tira(text,text,text,text,text)',
+    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)', 'tira(text,text,text,text,text)', 'sfida(text,text,text,text)',
     'premio(text,text,text)', 'bevuto(text)', 'host(text,text,jsonb)'] loop
     execute 'revoke all on function public.' || f || ' from public';
     execute 'grant execute on function public.' || f || ' to anon, authenticated';

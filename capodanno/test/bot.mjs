@@ -20,7 +20,7 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
       const r = await chiama('stato', { p_festa: festa, p_token: token, p_ver: ver });
       if (!r.ok) { if (r.errore === 'token') token = null; await pausa(5000); continue; }
       if (!r.uguale) { v = r; ver = r.ver; }
-      const p = v.partita, io = p?.stato?.[id], chiave = `${p?.n}/${p?.turno}/${v.fase}/${p?.duello?.giro}/${p?.fune?.manche}/${p?.fune?.seme}`;
+      const p = v.partita, io = p?.stato?.[id], chiave = `${p?.n}/${p?.turno}/${v.fase}/${p?.duello?.giro}/${p?.fune?.manche}/${p?.fune?.seme}/${p?.sfida?.giro}`;
       if (v.giocatori.find((g) => g.id === id)?.deve_bere) { await pausa(4000); await chiama('bevuto', { p_token: token }); }
       if (!v.pausa && fatto !== chiave) {
         if (v.fase === 'fune' && p.cerchio.includes(id)) {
@@ -31,6 +31,11 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
             const r = await chiama('tira', { p_token: token, p_manche: `${p.n}.${f.manche}.${f.seme}`, p_punti: c.punti.toFixed(2), p_tocchi: c.tocchi, p_scivoli: impacca(c) });
             if (!r.ok || t > 122000) break; await pausa(600);
           }
+        } else if (v.fase === 'sfida' && io?.vivo) {
+          fatto = chiave; const d = p.sfida.dati, m = (valore) => chiama('sfida', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: valore, p_t: null });
+          if (p.gioco === 'mestolo') { await m(1); await pausa(2000 + Math.random() * 6000); await m(0); }
+          else if (p.gioco === 'ritmo') { await pausa(v.fase_fine - v.ora); await m(Math.floor(3000 + Math.random() * 7000)); }
+          else { await pausa(p.gioco === 'frecce' ? 1800 + Math.random() * 1500 : 3200 + Math.random() * 1500); await m(p.gioco === 'frecce' && Math.random() < .85 ? [0, 1, 2, 3].find((x) => !d.frecce.includes(x)) : Math.floor(Math.random() * (d.colori || 4))); }
         } else if (v.fase === 'scelta' && io?.vivo) {
           fatto = chiave; await pausa(300 + Math.random() * 2500);
           const spara = io.colpi > 0 && Math.random() < 0.55;
