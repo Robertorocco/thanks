@@ -578,7 +578,7 @@ test('fune: al meglio di tre, cuori ai perdenti, premio al piu\' preciso, ruba s
 });
 test('fune: il premio va a chi ha fatto piu\' punti in tutta la partita', async () => {
   const l = await gente(4); const { a, b } = await fune(l);
-  for (let k = 0; k < 2; k++) { let v = await stato(); while (v.fase !== 'fune') v = await avanti(); await passa(20000); v = await stato(); await tira(b[0], v, 1); await tira(a[0], v, 8); await tira(a[1], v, 40); v = await stato(); assert.equal(v.fase, 'fune_esito'); }
+  for (let k = 0; k < 2; k++) { let v = await stato(); while (v.fase !== 'fune') v = await avanti(); await passa(9000); v = await stato(); await tira(b[0], v, 1); await tira(a[0], v, 4); await tira(a[1], v, 9); await passa(3000); await tira(a[1], v, 9, 41); v = await stato(); assert.equal(v.fase, 'fune_esito'); }
   assert.equal((await avanti()).partita.vincitore, a[1].id);
 });
 test('fune: messaggi vecchi, di un\'altra manche, assurdi, da estranei', async () => {
@@ -589,7 +589,7 @@ test('fune: messaggi vecchi, di un\'altra manche, assurdi, da estranei', async (
   for (const x of ['1e9', 'NaN', null, '', {}, '9'.repeat(400)]) no(await rpc('tira', { p_token: a[0].token, p_manche: chiave(v), p_punti: x, p_tocchi: 50, p_scivoli: 0 }), 'dati');
   si(await tira(a[1], v, 99999, 60)); assert.ok((await stato(a[1])).partita.mio_tiro.p < 40);
   const nuovo = await entra({ ...si(await crea('Tardi')) }); no(await tira(nuovo, v, 5), 'fase'); no(await tira({ token: 'x' }, v, 5), 'token');
-  assert.equal((await stato()).fase, 'fune');   // prima dei 15 s non si vince
+  assert.equal((await stato()).fase, 'fune');   // prima dei 10 s non si vince
 });
 test('fune: la media conta, non il numero; scollegati e fermi non pesano', async () => {
   const l = await gente(5); const { a, b } = await fune(l), [pochi, tanti] = a.length < b.length ? [a, b] : [b, a];

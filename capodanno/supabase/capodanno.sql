@@ -89,7 +89,7 @@ update capodanno.config set durate = '{
   "raduno": 13500, "secondo": 1000, "tolleranza": 700, "esito": 3500, "esito_morti": 5000,
   "passi": 8000, "segnale_min": 2000, "segnale_max": 7000, "reazione": 8000, "attesa_altro": 1200, "indietro": 1500,
   "duello_esito": 5000, "vincitore": 6000, "premio": 20000, "scena": 6500, "scena_nessuno": 3000,
-  "squadre": 15500, "fune_via": 4500, "fune_min": 15000, "fune_giro": 45000, "fune_max": 120000, "fune_esito": 7000,
+  "squadre": 15500, "fune_via": 4500, "fune_min": 10000, "fune_giro": 18000, "fune_max": 45000, "fune_esito": 7000,
   "sfida_via": 13000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
   "offline": 8000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
 
@@ -384,10 +384,11 @@ begin
     from jsonb_object_keys(s.partita #> '{_,tiri}') x(id) join capodanno.giocatore g on g.id = x.id::uuid
     where g.online and s.partita -> 'cerchio' ? x.id and (s.partita #>> array['_', 'tiri', x.id, 't'])::int > 0;
   v_min := greatest(1, least(jsonb_array_length(s.partita #> '{squadre,a}'), jsonb_array_length(s.partita #> '{squadre,b}')));
-  v_soglia := greatest(3.6, 11 / sqrt(v_min::numeric));
-  -- dopo tre quarti di minuto la soglia si stringe: prima o poi qualcuno finisce in pentola
+  v_soglia := greatest(1.9, 5.5 / sqrt(v_min::numeric));
+  -- dopo diciotto secondi la soglia si stringe: prima o poi qualcuno finisce in pentola
   if v_t > v_giro then v_soglia := v_soglia * greatest(0.05, 1 - 0.95 * (v_t - v_giro)::numeric / greatest(1, v_max - v_giro)); end if;
   r := (coalesce(a, 0) - coalesce(b, 0)) / v_soglia;
+  r := sign(r) * power(least(1, abs(r)), 0.65);  -- curva: anche un piccolo vantaggio si vede bene sulla fune
   if v_t < capodanno.dur('fune_min') then return round(greatest(-0.9, least(0.9, r)), 3); end if;
   return round(greatest(-1, least(1, r)), 3);
 end $$;

@@ -7,13 +7,13 @@ import { brano, tamburo } from '../comune/melodie.js';
 import { spacca } from '../comune/contapunti.js';
 
 export const SQUADRE = { a: { nome: 'Pandoro', ogg: 'pandoro' }, b: { nome: 'Panettone', ogg: 'panettone' } };
-const Y_CORDA = 800, Y_POT = 862, BORDO = 300, CORSA = 105;      // BORDO: distanza del primo dal centro; CORSA: quanto si scivola per finire dentro
+const Y_CORDA = 800, Y_POT = 862, BORDO = 370, CORSA = 190;      // BORDO: distanza del primo dal centro; CORSA: quanto si scivola per finire dentro
 const VERSO = { a: -1, b: 1 };
 const INCLINA = 12 * Math.PI / 180;
 
 // Tutti in fila sulla corda, alternando fila davanti e fila dietro. La mano, dopo l'inclinazione, cade giusto su Y_CORDA.
 function posti(n, altra) {
-  const m = Math.max(n, altra), h = [0, 430, 400, 370, 345, 322, 304, 290, 280, 268][m] || Math.max(190, 2400 / m), passo = Math.min(150, 575 / Math.max(1, n - 1));
+  const m = Math.max(n, altra), h = [0, 430, 400, 370, 345, 322, 304, 290, 280, 268][m] || Math.max(190, 2400 / m), passo = Math.min(140, 440 / Math.max(1, n - 1));
   return Array.from({ length: n }, (_, i) => { const alto = i % 2 === 0; return { x: BORDO + i * passo, y: Y_CORDA + (alto ? 113 : 85) * h / 300 + h * 10 / 300, h, alto, z: alto ? 1000 - i : 900 - i }; });
 }
 const griglia = (n, lato) => {   // ai due lati, con i nomi leggibili
@@ -176,7 +176,7 @@ export function funeEsito(r, c, v) {
   }, { sempre: true }));
   const dopo = 450 + n * passo + 350;
   c.alle(dopo, tardi => {
-    s.corda.remove(); for (const id of s.S[vince]) { const P = r.persone.get(id); if (!P?.in) continue; P.el.classList.remove('tira'); P.posa('esulta'); P.mostra({ umore: 'felice' }); }
+    s.corda.remove(); for (const id of s.S[vince]) { const P = r.persone.get(id); if (!P?.in) continue; P.el.classList.remove('tira'); P.posa('esulta'); P.mostra({ umore: 'felice' }); const da = P.corpo.style.translate; P.corpo.style.translate = ''; if (!tardi && da) P.corpo.animate([{ translate: da }, { translate: '0 0' }], { duration: 450, easing: 'ease-out' }); }   // tornano tutti dentro lo schermo
     if (!tardi) { r.suoni.suona('vittoria'); r.particelle.coriandoli(90); }
   }, { sempre: true });
   c.alle(Math.max(dopo, 2700), () => { const e = cartello(c, SQUADRE[vince].nome.toUpperCase() + '!', 'grande', 0); e.style.top = '455px'; e.style.color = vince === 'a' ? '#ffc83d' : '#b795ff'; }, { sempre: true });

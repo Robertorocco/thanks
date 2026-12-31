@@ -2,7 +2,7 @@
 import { tamburo } from './melodie.js';
 
 const VOTI = [[55, 1, 'Perfetto!', 'bene'], [105, .6, 'Bene', 'bene'], [165, .25, 'Quasi', '']];
-const PESO = .68;                                       // tarato perche' una manche duri circa un minuto
+const PESO = .68;                                       // tarato perche' una manche duri circa 25 secondi
 const LASCIA = 190;                                      // si puo' lasciare un attimo prima della fine
 export const SERIE = [[14, 1.5], [6, 1.25]];             // colpi giusti di fila -> quanto vale ogni tiro
 export const moltiplica = n => SERIE.find(([k]) => n >= k)?.[1] || 1;
