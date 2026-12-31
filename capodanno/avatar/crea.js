@@ -173,7 +173,9 @@ function finito(r) {
   mostraFine(); navigator.vibrate?.([40, 60, 40]);
 }
 let definitivo = null;                           // l'avatar vero ha il colore del suo id
+const versoLobby = id => $('#lobby')?.setAttribute('href', `../?festa=${encodeURIComponent(CODICE_FESTA)}${id ? `&nuovo=${encodeURIComponent(id)}` : ''}`);
 function mostraFine() {
+  versoLobby(B.id);   // la lista del gioco lo mette per primo
   vai('fine');
   definitivo?.distruggi();
   definitivo = creaAvatar({ id: B.id, nick: B.nick, sesso: B.sesso, foto: { ...B.foto }, nome: true, posa: 'esulta', cuori: 3 });
@@ -239,7 +241,7 @@ if (/Instagram|FBAN|FBAV|WhatsApp|Line\/|TikTok|musical_ly/i.test(navigator.user
     if (!r.avatar.some(a => a.id === mio)) { vai('riepilogo', { spingi: false }); return avviso('Il tuo avatar non è più nella lista: sistemalo e salva.'); }
     mostraFine();
   } catch {
-    vai('fine', { spingi: false }); attore.el.style.display = 'none';
+    vai('fine', { spingi: false }); attore.el.style.display = 'none'; versoLobby();
     avviso('Rete assente. Il tuo avatar è salvo: ricarica fra poco.'); $('#modifica').hidden = $('#altro').hidden = true;
   } finally { attesa(''); }
 })();

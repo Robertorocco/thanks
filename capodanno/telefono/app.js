@@ -15,7 +15,15 @@ const SEGNO = 'capodanno:';
 const leggiToken = () => memoria.leggi('token') || (window.name.startsWith(SEGNO) ? window.name.slice(SEGNO.length) : null) || null;
 function salvaToken(t) { memoria.scrivi('token', t); window.name = t ? SEGNO + t : ''; }
 
-const app = { token: leggiToken(), vista: null, spiega: '', festaErrata: false, appenaBevuto: false };
+const app = { token: leggiToken(), vista: null, spiega: '', festaErrata: false, appenaBevuto: false, nuovo: null };
+// Si arriva dalla creazione di un avatar: nella lista va per primo, e chi era gia' dentro con un altro puo' cambiare.
+{ const u = new URL(location.href); app.nuovo = u.searchParams.get('nuovo'); if (app.nuovo) { u.searchParams.delete('nuovo'); try { history.replaceState(history.state, '', u); } catch { /* resta nell'indirizzo */ } } }
+let proposto = false;
+async function proponi(v) {
+  if (proposto || !app.nuovo || v.io === app.nuovo || v.fase !== 'lobby') { if (v.io === app.nuovo) proposto = true; return; }
+  proposto = true; const io = S.giocatoreIo(v);
+  if (await conferma({ faccia: io, titolo: `Ora sei ${io.nick}`, si: 'Cambia avatar', no: 'Resto', legata: true })) ctx.esci();
+}
 
 // ---------------------------------------------------------------- avvisi
 const striscia = h('div', { class: 'brindisi', role: 'status' }), rete = h('div', { class: 'rete' }, icona('senzarete'), 'Rete assente');
@@ -86,6 +94,7 @@ function ricevi(v) {
   app.vista = v;
   if (app.token) app.spiega = '';
   disegna();
+  if (app.token) proponi(v);
 }
 function cambiaToken(t) {
   app.token = t; app.vista = null;

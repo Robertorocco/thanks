@@ -164,3 +164,6 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 ## Presenze
 - Dopo 10 s senza notizie dal telefono (`durate.offline`) un giocatore e' `online: false`. In partita resta al suo posto, sbiadito. In lobby sparisce da `giocatori` (TV, telefoni, pannello host); cuori e shot restano e, appena il telefono si ricollega, ricompare da solo.
 - `avvia` fa giocare solo chi si vede in lobby. Chi deve bere ma e' sparito non blocca l'avvio; al ritorno deve ancora bere.
+
+## Dall'avatar alla lobby
+- Finito l'avatar, "Entra nella lobby" porta a `../?festa=...&nuovo=<id>`: il proprio avatar e' in cima ("Sei tu?"), uno fatto per un altro e' il primo della griglia, evidenziato. Chi era gia' in lobby con un altro avatar puo' cambiare.
