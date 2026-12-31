@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Capodanno</title>
+<style>body{margin:0;height:100vh;display:grid;place-content:center;justify-items:center;gap:24px;background:#141a3c;color:#fff4dc;font:700 26px system-ui,sans-serif;text-align:center}button{font:inherit;padding:16px 34px;border:0;border-radius:22px;background:#3ecf8e;color:#0b0f26}</style>
+</head>
+<body>
+<div id="t">Aggiorno…</div>
+<script>
+// Riscarica tutti i file del gioco saltando la copia tenuta dal browser, poi apre il gioco. aggiorna.html = telefono, aggiorna.html?tv = TV.
+(async function () {
+  var q = new URLSearchParams(location.search), tv = q.has('tv'); q.delete('tv');
+  var dopo = new URL(tv ? 'tv/' : './', location.href); dopo.search = q; dopo.hash = '';
+  var base = new URL('./', location.href).href, visti = new Set(), male = 0;
+  async function prendi(u) {
+    u = new URL(u); u.hash = ''; u = u.href;
+    if (visti.has(u) || !u.startsWith(base)) return;
+    visti.add(u);
+    try {
+      var r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw 0;
+      if (!/(\/|\.html|\.m?js|\.css)$/.test(u.split('?')[0])) { await r.arrayBuffer(); return; }
+      var s = await r.text(), trovati = [], m, re = /(?:from\s*|import\s*\(?\s*|src=|href=|url\(|new URL\(\s*)["']?([^"'()\s>]+\.(?:m?js|css))["')]?/g;
+      while ((m = re.exec(s))) trovati.push(new URL(m[1], r.url).href);
+      await Promise.all(trovati.map(prendi));
+    } catch (e) { male++; }
+  }
+  await Promise.all([prendi(dopo.href), prendi(new URL(tv ? 'tv/' : './', base).href), prendi(new URL('avatar/', base).href)]);
+  if (!male) return location.replace(dopo.href);
+  document.getElementById('t').textContent = 'Rete assente';
+  var b = document.createElement('button'); b.textContent = 'Riprova'; b.onclick = function () { location.reload(); }; document.body.appendChild(b);
+})();
+</script>
+</body>
+</html>
