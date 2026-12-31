@@ -88,7 +88,7 @@ Codici: `festa` (codice festa sbagliato), `token` (sessione non valida o presa d
 | fase | durata | cosa succede |
 |---|---|---|
 | `lobby` | senza fine | QR, avatar, cuori, chi deve bere |
-| `raduno` | 5000 | transizione: gli avatar si mettono in cerchio |
+| `raduno` | 13500 | transizione: gli avatar si mettono in cerchio |
 | `scelta` | secondi_turno*1000 | scelta sul telefono |
 | `esito` | 3500, 5000 se ci sono morti | si vedono scudi, ricariche, spari, morti; il cerchio si chiude negli ultimi 1200 |
 | `duello_passi` | 8000 | spalle a spalle (0-2000), 5 passi da 1000 (2000-7000), si girano (7000-8000) |
@@ -133,7 +133,7 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 
 ## Tiro alla fune (gioco `fune`)
 - `host avvia {gioco:'fune'}` (dai 2 in su). Due squadre a caso e pari (se sono dispari, una ha uno in piu'), fisse per tutta la partita: `partita.squadre = {a:[id] Pandoro, b:[id] Panettone}`. Al meglio di tre manche.
-- Fasi: `squadre` 7000 -> `fune_via` 4500 -> `fune` (al massimo 120000, di solito circa un minuto) -> `fune_esito` 7000 -> altra `fune_via`, oppure `vincitore` -> `premio` -> `premio_scena` -> `lobby`.
+- Fasi: `squadre` 15500 -> `fune_via` 4500 -> `fune` (al massimo 120000, di solito circa un minuto) -> `fune_esito` 7000 -> altra `fune_via`, oppure `vincitore` -> `premio` -> `premio_scena` -> `lobby`.
 - `partita.fune = {manche, vinte:{a,b}, brano 0..9, seme, pos, tiri:{id:[punti, scivoli]}, vince}`. `pos` = +1 vince a, -1 vince b. Solo durante `fune`, a ciascuno: `partita.mio_tiro = {p,t,s}`.
 - Melodia e tamburo: `comune/melodie.js`. Dallo stesso `(brano, seme)` TV e telefoni ricavano lo stesso spartito, agganciato a `fase_inizio`. Melodia nuova ogni manche, senza ripetizioni finche' non sono uscite tutte e dieci (`config.brani`); a fine giro ricomincia da capo, con colpi di tamburo diversi.
 - Spartito: `tamburo(brano, seme)` -> `{colpi:[{t, tipo, fine?}]}`. Ogni colpo cade su una nota della melodia (di rado sul basso, quando una nota dura tutta la battuta); a caso e' quali note batte, e cambia ogni due battute. `tocca` = un tocco; `tieni` = premuto da `t` a `fine` (nota lunga); `oro` = "Oh issa!", lo strappo di squadra, circa ogni 15-19 s: la TV mostra quanti l'hanno preso (6/8).
@@ -147,7 +147,7 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 
 ## Sfide (giochi `bandiere`, `frecce`, `mestolo`, `ritmo`)
 - Nomi a schermo: "Babbo dice", "Non guardare!", "La mestolata", "A ritmo". Quattro giochi separati con lo stesso motore; `host avvia {gioco}`, dai 2 in su.
-- Fasi: `sfida_via` 6000 (dal secondo giro `sfida_ancora` 1500) -> `sfida` -> `sfida_esito` 4000 (`ritmo_esito` 5500) -> altro giro, oppure `vincitore` -> `premio` -> `premio_scena` -> `lobby`.
+- Fasi: `sfida_via` 13000 (dal secondo giro `sfida_ancora` 1500) -> `sfida` -> `sfida_esito` 4000 (`ritmo_esito` 5500) -> altro giro, oppure `vincitore` -> `premio` -> `premio_scena` -> `lobby`.
 - Chi sbaglia o non risponde esce. Nessuno sbaglia: esce il piu' lento. Sbagliano tutti: tutti salvi. L'ultimo rimasto vince, tutti gli altri perdono un cuore (l'opzione "solo il primo eliminato" qui non vale). Tre giri senza nemmeno una risposta: partita annullata.
 - `partita.sfida = {giro, dati, esito, ritmo}`. La risposta giusta sta in `_.segreto` e va solo alla TV (`partita.segreto`, `partita.scelte`), mai ai telefoni.
   - `bandiere`: `dati.colori` 2..4; segreto `{giusto, at, mosse:[{t,f,piena}]}`, le mosse non piene sono finte. Rispondere prima di `at` = fuori.
@@ -157,3 +157,6 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 - RPC `sfida(p_token, p_giro, p_valore, p_t)`: `p_giro` = `n.giro`; `p_t` = ms da `fase_inizio`, creduto fino a 1500 ms prima dell'arrivo. Vale la prima risposta.
 - Pausa durante `sfida`: alla ripresa il giro ricomincia con una domanda nuova.
 - Prove: `test/regole.test.mjs`, `test/ritmo.test.mjs`, `test/carico.mjs --giochi=`; scene finte in `tv/prova.html` (`babbo dice`, `non guardare`, `mestolata`, `a ritmo`).
+
+## Tutorial
+- All'inizio di ogni gioco la TV mostra tre vignette animate (`tv/tutorial.js`) dentro la prima fase: `raduno` 13500, `squadre` 15500, `sfida_via` 13000 (solo primo giro). Se la fase dura meno, il tutorial non c'e' e tutto funziona come prima. L'host lo taglia con "Salta fase".

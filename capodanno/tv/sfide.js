@@ -1,6 +1,7 @@
 // Le quattro sfide sulla TV: Babbo dice (bandiere), Non guardare (frecce), La mestolata (mestolo), A ritmo (ritmo).
 import { div, oggetto } from './regia.js';
 import { nudo, inLinea, cartello, giocatore } from './scene.js';
+import { tutorial } from './tutorial.js';
 import { SFIDE, BANDIERE, MOTIVI } from '../comune/sfide.js';
 
 const K = '#0b0f26', T = `stroke="${K}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"`;
@@ -102,8 +103,9 @@ export function sfidaVia(r, c, v) {
   if (g === 'mestolo') pentolone(r, c); if (g === 'bandiere') babbo(r, c);
   gente(r, c, v, ids, { dur: c.partenza < 1200 ? (prima ? 1100 : 500) : 0 });
   if (prima) {
-    const e = div('titolone'); e.append(div('', q.nome), Object.assign(document.createElement('small'), { textContent: q.regola })); c.metti(e, r.strati.hud); c.alle(0, () => r.suoni.suona('ingresso'));
-    const n = c.metti(div('conta bassa'), r.strati.hud), dura = v.fase_fine - v.fase_inizio;
+    const dura = v.fase_fine - v.fase_inizio, e = div('titolone'), spiega = tutorial(r, c, g, 1700, dura - 2800); e.append(div('', q.nome)); if (!spiega) e.append(Object.assign(document.createElement('small'), { textContent: q.regola }));
+    c.metti(e, r.strati.hud); c.alle(0, () => r.suoni.suona('ingresso'));
+    const n = c.metti(div('conta bassa'), r.strati.hud);
     [3, 2, 1].forEach((k, i) => c.alle(dura - 2700 + i * 900, tardi => { if (tardi) return; n.textContent = k; n.animate([{ transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 0 }], { duration: 860, fill: 'forwards' }); r.suoni.suona('tic', k === 1); }));
   } else {
     restano(r, c, v); c.alle(0, () => r.suoni.suona('transizione'));
