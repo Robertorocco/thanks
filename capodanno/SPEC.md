@@ -160,3 +160,7 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 
 ## Tutorial
 - All'inizio di ogni gioco la TV mostra tre vignette animate (`tv/tutorial.js`) dentro la prima fase: `raduno` 13500, `squadre` 15500, `sfida_via` 13000 (solo primo giro). Se la fase dura meno, il tutorial non c'e' e tutto funziona come prima. L'host lo taglia con "Salta fase".
+
+## Presenze
+- Dopo 10 s senza notizie dal telefono (`durate.offline`) un giocatore e' `online: false`. In partita resta al suo posto, sbiadito. In lobby sparisce da `giocatori` (TV, telefoni, pannello host); cuori e shot restano e, appena il telefono si ricollega, ricompare da solo.
+- `avvia` fa giocare solo chi si vede in lobby. Chi deve bere ma e' sparito non blocca l'avvio; al ritorno deve ancora bere.

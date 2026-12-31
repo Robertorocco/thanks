@@ -171,7 +171,7 @@ test('lobby: ingresso, avatar occupato, ripresa, uscita, blocco, cuori conservat
   assert.equal((await stato()).giocatori.length, 1);
   await entra(a); v = await stato(); assert.deepEqual([cuori(v, a), v.giocatori.at(-1).shot], [1, 4]);
   // libera, caccia, nascondi, cancella
-  si(await host('libera', { id: a.id })); no(await stato(a), 'token'); v = await stato(); assert.equal(trova(v.giocatori, a.id).online, false);
+  si(await host('libera', { id: a.id })); no(await stato(a), 'token'); v = await stato(); assert.equal(trova(v.giocatori, a.id), undefined);
   a.token = si(await rpc('entra', { p_festa: FESTA, p_id: a.id })).token;
   si(await host('caccia', { id: a.id })); no(await stato(a), 'token'); assert.equal((await stato()).giocatori.length, 1);
   si(await host('nascondi', { id: a.id, valore: true }));
@@ -181,16 +181,20 @@ test('lobby: ingresso, avatar occupato, ripresa, uscita, blocco, cuori conservat
   si(await crea('G1')); // il nome torna libero
 });
 
-test('presenza: offline dopo 8 s cambia ver senza che nessuno comandi; le letture a vuoto non scrivono', async () => {
+test('presenza: dopo 10 s di silenzio si sparisce dalla lobby (e si torna da soli), senza che nessuno comandi; le letture a vuoto non scrivono', async () => {
   const [a, b] = await gente(2);
   let v = await stato(a); await stato(b);
   assert.deepEqual(Object.keys(await stato(a, v.ver)).sort(), ['ok', 'ora', 'uguale', 'ver']);
   const prima = (await srv.sql('select xmin::text x, (select string_agg(xmin::text, \',\') from capodanno.giocatore) g from capodanno.tavolo'))[0];
   for (let i = 0; i < 20; i++) { await stato(a, v.ver); await stato(null); }
   assert.deepEqual((await srv.sql('select xmin::text x, (select string_agg(xmin::text, \',\') from capodanno.giocatore) g from capodanno.tavolo'))[0], prima);
-  await passa(8100, { muti: [b] });
-  const w = await stato(null, v.ver); assert.ok(w.ver > v.ver); assert.equal(trova(w.giocatori, b.id).online, false);
-  const z = await stato(b); assert.ok(z.ver > w.ver); assert.equal(trova(z.giocatori, b.id).online, true);
+  await passa(9500, { muti: [b] }); await stato(a); assert.equal((await stato()).giocatori.length, 2);
+  await passa(700, { muti: [b] }); await stato(a);
+  const w = await stato(null, v.ver); assert.ok(w.ver > v.ver); assert.deepEqual(w.giocatori.map((g) => g.id), [a.id]);
+  const z = await stato(b); assert.ok(z.ver > w.ver); assert.equal(trova(z.giocatori, b.id).online, true); assert.equal((await stato()).giocatori.length, 2);
+  // chi deve bere e sparisce non blocca gli altri, ma al ritorno deve ancora bere
+  const d = await entra(si(await crea('Dora'))); si(await host('cuori', { id: b.id, valore: 0 })); no(await host('avvia'), 'shot'); await passa(10100, { muti: [b] }); await stato(a); await stato(d);
+  si(await host('avvia')); assert.equal((await stato()).partita.cerchio.length, 2); si(await host('annulla')); assert.equal(trova((await stato(b)).giocatori, b.id).deve_bere, true);
 });
 
 test('le letture non aspettano chi tiene il lock', async () => {
@@ -343,10 +347,10 @@ test('chiusura del turno: subito se chi manca e\' offline, altrimenti tolleranza
   await passa(v.fase_fine - v.ora + 300); v = await stato(); assert.equal(v.fase, 'scelta', 'aspetta la tolleranza');
   si(await scegli(c[3], v, 'ricarica')); v = await stato(); assert.equal(v.fase, 'esito'); assert.equal(v.partita.stato[c[3].id].colpi, 1);
   v = await avanti(); await scegli(c[0], v, 'scudo'); await scegli(c[1], v, 'scudo'); await scegli(c[2], v, 'scudo');
-  await srv.sql('update capodanno.giocatore set visto = visto - 8100 where id = $1', [c[3].id]);
+  await srv.sql('update capodanno.giocatore set visto = visto - 10100 where id = $1', [c[3].id]);
   v = await stato(); assert.equal(v.fase, 'esito', 'chi cade non fa aspettare');
   // tutti offline ma TV accesa: niente raffica di turni
-  v = await avanti(); await srv.sql('update capodanno.giocatore set visto = visto - 8100'); v = await stato(); assert.equal(v.fase, 'scelta'); assert.ok(v.giocatori.every((g) => !g.online));
+  v = await avanti(); await srv.sql('update capodanno.giocatore set visto = visto - 10100'); v = await stato(); assert.equal(v.fase, 'scelta'); assert.ok(v.giocatori.every((g) => !g.online));
   await passa(5050); v = await stato(); assert.equal(v.fase, 'esito');
   no(await scegli(c[0], v, 'scudo'), 'fase');
 });
