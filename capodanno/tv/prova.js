@@ -3,6 +3,8 @@ import { oraServer } from '../comune/api.js';
 import { Regia } from './regia.js';
 import { Suoni } from './suoni.js';
 import { scalaPalco, tastoMusica } from './palco.js';
+import { MELODIE, tamburo } from '../comune/melodie.js';
+import { impacca } from '../comune/contapunti.js';
 
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), pulito = q.has('pulito');
 const NOMI = ['Ciro', 'Nunzia', 'Gennaro', 'Assunta', 'Roberto', 'Titti', 'Pasquale', 'Mariarosaria', 'Enzo', 'Imma', 'Salvatore il Re', 'Lella', 'Antonio', 'Carmela', 'Peppe', 'Fortuna', 'Mimmo', 'Rosaria', 'Vincenzo', 'Giusy', 'Totò', 'Anna', 'Luca', 'Sofia'];
@@ -102,7 +104,13 @@ async function serata(io) {
 async function tiro(io) {
   const g = G(N), p = F(g, { manche: 1, vinte: { a: 0, b: 0 } }), t0 = oraServer(); let v = base('fune_via', 4500, g, p); regia.mostra(v); await dormi(4500); if (io !== recita) return;
   v = { ...base('fune', 120000, g, p), fase_inizio: t0 + 4500 };
-  for (let k = 0; k < 90; k++) { if (io !== recita) return; p.fune = { ...p.fune, pos: Math.max(-.95, Math.min(.95, Math.sin(k / 9) * .6 + k / 120)), tiri: { ...p.fune.tiri } }; if (k % 7 === 3) { const x = casa(g).id; p.fune.tiri[x] = [1, (p.fune.tiri[x]?.[1] || 0) + 1]; } regia.mostra({ ...v, partita: structuredClone(p) }); await dormi(450); }
+  const ori = tamburo(p.fune.brano, p.fune.seme).colpi.filter(c => c.tipo === 'oro'), tiri = Object.fromEntries(ids(g).map(id => [id, { scivoli: 0, ori: 0 }])); let j = 0, i = 0;
+  for (let t; (t = oraServer() - v.fase_inizio) < 72000;) {
+    if (io !== recita) return;
+    if (++j % 9 === 3) tiri[casa(g).id].scivoli++;
+    if (ori[i]?.t < t - 150) { i++; const bravi = .55 + Math.random() * .45; for (const x of g) if (Math.random() < bravi) tiri[x.id].ori++; }
+    p.fune = { ...p.fune, pos: Math.max(-.95, Math.min(.95, Math.sin(t / 4000) * .55 + t / 120000)), tiri: Object.fromEntries(ids(g).map(id => [id, [1, impacca(tiri[id])]])) }; regia.mostra({ ...v, partita: structuredClone(p) }); await dormi(420);
+  }
   p.fune = { ...p.fune, pos: 1, vince: 'a', vinte: { a: 1, b: 0 } }; if (io === recita) regia.mostra(base('fune_esito', 7000, g, p));
 }
 async function arrivi(io) { let g = []; regia.mostra(base('lobby', 0, g)); for (let i = 0; i < N; i++) { await dormi(700); if (io !== recita) return; g = G(i + 1); regia.mostra(base('lobby', 0, g)); } }
@@ -110,12 +118,16 @@ async function bevuta(io) { let g = G(N, i => (i % 3 === 1 ? { cuori: 0, deve_be
 const FILM = { serata, tiro, arrivi, bevuta };
 
 function vai() {
-  const io = ++recita; if ($('quanti')) { $('quanti').textContent = N; $('scena').value = scena; }
+  const io = ++recita; if ($('quanti')) { $('quanti').textContent = N; $('scena').value = scena; $('melodia').value = scena === 'tiro' ? q.get('brano') || '' : ''; }
   history.replaceState(null, '', `?scena=${encodeURIComponent(scena)}&n=${N}${['brano', 'seme', 'pos', 'eta'].map(k => (q.get(k) ? `&${k}=${q.get(k)}` : '')).join('')}${pulito ? '&pulito' : ''}${q.get('svelto') ? `&svelto=${q.get('svelto')}` : ''}`);
   regia.chiave = null; if (FILM[scena]) FILM[scena](io).catch(() => {}); else regia.mostra((PROVE[scena] || PROVE.lobby)(/^(lobby|bere)/.test(scena) ? N : Math.max(2, N)));
 }
 if (!pulito) {
   for (const k of [...Object.keys(PROVE), ...Object.keys(FILM)]) $('scena').add(new Option(k, k));
+  // scegliere una melodia fa partire una manche intera con quella, col suono acceso
+  MELODIE.forEach((m, i) => $('melodia').add(new Option(`♪ ${m.titolo}`, i)));
+  $('melodia').onchange = e => { const x = e.target.value; e.target.blur(); if (x === '') return; suoni.accendi(); q.set('brano', x); q.set('seme', 1 + Math.floor(Math.random() * 1e6)); q.delete('eta'); scena = 'tiro'; vai(); };
+  addEventListener('pointerdown', () => suoni.accendi(), { once: true });
   $('scena').onchange = e => { scena = e.target.value; e.target.blur(); vai(); };
   $('piu').onclick = () => { N++; vai(); }; $('meno').onclick = () => { N = Math.max(0, N - 1); vai(); }; $('rifai').onclick = vai; $('suono').onclick = () => suoni.accendi();
   addEventListener('keydown', e => { const t = [...$('scena').options].map(o => o.value), i = t.indexOf(scena); if (e.key === 'ArrowDown') scena = t[(i + 1) % t.length]; else if (e.key === 'ArrowUp') scena = t[(i - 1 + t.length) % t.length]; else if (e.key === 'ArrowRight') N++; else if (e.key === 'ArrowLeft') N = Math.max(0, N - 1); else if (e.key !== ' ') return; e.preventDefault(); vai(); });

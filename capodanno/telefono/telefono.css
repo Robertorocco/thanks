@@ -192,10 +192,14 @@ body[data-vista=fune] #sfondo{background:linear-gradient(#123b3f,#1f6a5c)}
 .fune .posto.io{--alto:min(70cqh,62cqw);bottom:14cqh}
 .fune[data-fase=fune] .posto.io{--alto:min(82cqh,62cqw)}
 .batti{flex:none;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 -12px calc(var(--giu)*-1 - 20px);padding:46px 12px calc(var(--giu) + 18px);background:#123b3f;border-top:var(--bordo);touch-action:none;cursor:pointer}
-.cassa .ico{width:min(78vw,44dvh);height:min(78vw,44dvh)}
+.batti{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cassa{position:relative;line-height:0}.cassa .ico{width:min(78vw,44dvh);height:min(78vw,44dvh)}
+.cassa::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--oro) calc(var(--pieno,0)*360deg),rgba(255,244,220,.22) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 17px),#000 calc(100% - 16px));mask:radial-gradient(closest-side,transparent calc(100% - 17px),#000 calc(100% - 16px));opacity:0}
+.batti.tenuta .cassa::after{opacity:1}.batti.tenuta .cassa .ico{transform:scale(.93)}
+.serie{position:absolute;right:16px;top:10px;font:400 34px/1 var(--titolo);color:var(--oro);text-shadow:var(--ombra-testo);pointer-events:none}.serie.piena{color:#ff8a3d;font-size:42px}
 .fune:not([data-fase=fune]):not([data-fase=fune_via]) .batti{display:none}.fune[data-fase=fune_via] .cassa{opacity:.55}
 .voto{position:absolute;left:0;right:0;top:5px;text-align:center;font:400 34px/1 var(--titolo);text-shadow:var(--ombra-testo);opacity:0;pointer-events:none}
-.voto.bene{color:var(--verde)}.voto.male{color:#ff6b74}
+.voto.bene{color:var(--verde)}.voto.oro{color:var(--oro)}.voto.male{color:#ff6b74}
 .batti .guarda{font-size:20px;gap:8px}.batti .guarda .ico{width:30px;height:30px}
 
 /* ---- finale e premio ---- */

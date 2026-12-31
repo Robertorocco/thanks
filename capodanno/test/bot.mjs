@@ -1,7 +1,7 @@
 // Giocatore automatico per provare TV e telefono da soli: entra, sceglie a caso, spara al duello, prende il premio, beve.
 import { FESTA } from './server.mjs';
 import { tamburo } from '../comune/melodie.js';
-import { contapunti } from '../comune/contapunti.js';
+import { contapunti, impacca } from '../comune/contapunti.js';
 
 const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
 export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = {}) {
@@ -24,11 +24,11 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
       if (v.giocatori.find((g) => g.id === id)?.deve_bere) { await pausa(4000); await chiama('bevuto', { p_token: token }); }
       if (!v.pausa && fatto !== chiave) {
         if (v.fase === 'fune' && p.cerchio.includes(id)) {
-          fatto = chiave; const f = p.fune, c = contapunti(f.brano, f.seme), sbaglio = 40 + Math.random() * 90, t0 = Date.now() - (v.ora - v.fase_inizio), { colpi, molla } = tamburo(f.brano, f.seme);
+          fatto = chiave; const f = p.fune, c = contapunti(f.brano, f.seme), sbaglio = 40 + Math.random() * 90, t0 = Date.now() - (v.ora - v.fase_inizio), { colpi } = tamburo(f.brano, f.seme);
           let j = 0;
           for (;;) {
-            const t = Date.now() - t0; while (j < colpi.length && colpi[j].t < t) { const k = colpi[j++]; if (Math.random() > .1 && !(molla.some((m) => k.t >= m.da && k.t <= m.a) && Math.random() < .93)) c.tocca(k.t + 90 + (Math.random() - .5) * 2 * sbaglio); }
-            const r = await chiama('tira', { p_token: token, p_manche: `${p.n}.${f.manche}.${f.seme}`, p_punti: c.punti.toFixed(2), p_tocchi: c.tocchi, p_scivoli: c.scivoli });
+            const t = Date.now() - t0; while (j < colpi.length && (colpi[j].fine || colpi[j].t) + 260 < t) { const k = colpi[j++], x = k.t + 90 + (Math.random() - .5) * 2 * sbaglio; if (Math.random() < .1) continue; c.avanza(x); c.tocca(x); if (k.fine) c.lascia(Math.random() < .85 ? k.fine + 100 : k.t + 350); }
+            const r = await chiama('tira', { p_token: token, p_manche: `${p.n}.${f.manche}.${f.seme}`, p_punti: c.punti.toFixed(2), p_tocchi: c.tocchi, p_scivoli: impacca(c) });
             if (!r.ok || t > 122000) break; await pausa(600);
           }
         } else if (v.fase === 'scelta' && io?.vivo) {

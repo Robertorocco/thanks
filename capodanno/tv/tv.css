@@ -198,10 +198,15 @@ body{position:fixed;inset:0;margin:0;overflow:clip}
 @keyframes bolla{0%{transform:scale(.2);opacity:0}40%{opacity:1}80%{transform:scale(1);opacity:1}100%{transform:scale(1.4);opacity:0}}
 .corda{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:visible}
 .via-colpi{position:absolute;left:0;right:0;top:118px;height:120px;background:#0b0f26d9;border:solid #fff4dc33;border-width:5px 0;transition:background .12s}
-.via-colpi.molla{background:#a3172bee;border-color:#ff8088}
 .battuta{position:absolute;left:960px;top:178px;width:86px;height:86px;margin:-43px;border-radius:50%;background:#ffc83d;border:8px solid #0b0f26;box-shadow:inset 0 0 0 7px #fff4dc;will-change:transform}
-.battuta .ogg{display:none}
-.battuta.male{background:none;border:0;box-shadow:none}.battuta.male .ogg{display:block;width:92px;height:92px;margin:-3px}
+.battuta.tieni{border-radius:43px;background:#2fd08a}.battuta.tieni.ora{background:#8dffc6}
+.battuta.oro{width:118px;height:118px;margin:-59px -75px -59px -43px;border:0;box-shadow:none;background:none}
+.battuta.oro::before,.battuta.oro::after{content:"";position:absolute;inset:0;background:#0b0f26;clip-path:polygon(50% 0,63% 32%,98% 35%,71% 57%,80% 91%,50% 72%,20% 91%,29% 57%,2% 35%,37% 32%)}
+.battuta.oro::before{inset:-13px}.battuta.oro::after{background:#ff5561}
+.legenda{display:flex;justify-content:center;align-items:center;gap:20px;margin-top:22px;font-size:50px;color:#fff4dc}
+.legenda .battuta{position:relative;left:0;top:0;margin:0 0 0 30px;flex:none;width:70px;height:70px}.legenda .battuta.tieni{width:170px}.legenda .battuta.oro{width:84px;height:84px;margin:0 0 0 38px}
+.conteggio{position:absolute;top:350px;width:420px;text-align:center;font:400 130px/1 var(--titolo);color:var(--sq);-webkit-text-stroke:24px #0b0f26;paint-order:stroke fill}
+.conteggio.sq-a{left:270px}.conteggio.sq-b{right:270px;color:#b795ff}.conteggio.pieno{color:#7dffbe;font-size:165px}
 .grancassa{position:absolute;left:835px;top:53px;width:250px;height:250px}
 .lato-sq{position:absolute;top:262px;display:flex;align-items:center;gap:16px;font:400 58px/1 var(--titolo);color:var(--sq);-webkit-text-stroke:14px #0b0f26;paint-order:stroke fill}
 .lato-sq.sq-a{left:36px}.lato-sq.sq-b{right:36px;flex-direction:row-reverse}
@@ -213,5 +218,5 @@ body{position:fixed;inset:0;margin:0;overflow:clip}
 .canzone.via{opacity:0}
 @keyframes timbro2x{from{opacity:0;transform:scale(.6)}}
 .conta.bassa{top:640px;font-size:250px}
-.cartello.molla{top:420px;font-size:250px;color:#ff5561}.cartello.tira{top:420px;font-size:170px}
+.cartello.oh{top:440px;font-size:170px}.cartello.issa{top:440px;font-size:260px;color:#ff5561}
 .sottonome{position:absolute;left:0;right:0;top:282px;text-align:center;font:400 50px/1 var(--titolo);color:#fff4dc;-webkit-text-stroke:14px #0b0f26;paint-order:stroke fill;animation:timbro2x .4s}

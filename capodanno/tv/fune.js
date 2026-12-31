@@ -3,6 +3,7 @@ import { div, oggetto } from './regia.js';
 import { nudo, inLinea, cartello } from './scene.js';
 import { pentola } from './fondali.js';
 import { brano, tamburo } from '../comune/melodie.js';
+import { spacca } from '../comune/contapunti.js';
 
 export const SQUADRE = { a: { nome: 'Pandoro', ogg: 'pandoro' }, b: { nome: 'Panettone', ogg: 'panettone' } };
 const Y_CORDA = 800, Y_POT = 862, BORDO = 300, CORSA = 105;      // BORDO: distanza del primo dal centro; CORSA: quanto si scivola per finire dentro
@@ -82,25 +83,24 @@ function tabellone(r, c, v, { nuova = null } = {}) {
 // La corsia: i colpi arrivano dai due lati e battono sulla grancassa. T(t) = ms dall'inizio della manche.
 const ANTICIPO = 2550, VELOCITA = .335;
 function corsia(r, c, f, T) {
-  const via = c.metti(div('via-colpi'), r.strati.hud), nodi = new Map(), { colpi, molla } = tamburo(f.brano, f.seme); let primo = 0, stato = null;
+  c.metti(div('via-colpi'), r.strati.hud); const nodi = new Map(), { colpi } = tamburo(f.brano, f.seme); let primo = 0;
   const cassa = oggetto('grancassa', 'grancassa');
   c.metti(cassa, r.strati.hud);
+  const batte = (da, ms) => cassa.animate([{ transform: `scale(${da})` }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
   c.ogniFrame(t0 => {
-    const t = T(t0), m = molla.find(m => t >= m.da && t < m.a) || null;
-    if (stato !== m) { stato = m; via.classList.toggle('molla', !!m); }
-    while (primo < colpi.length && colpi[primo].t < t - 60) {
-      const k = colpi[primo++], n = nodi.get(k); if (n) { n.forEach(e => e.remove()); nodi.delete(k); }
-      if (t - k.t < 400) cassa.animate([{ transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
-    }
+    const t = T(t0);
+    while (primo < colpi.length && (colpi[primo].fine || colpi[primo].t) < t - 60) { const k = colpi[primo++], n = nodi.get(k); if (n) { n.forEach(e => e.remove()); nodi.delete(k); } }
     for (let i = primo; i < colpi.length && colpi[i].t < t + ANTICIPO; i++) {
       const k = colpi[i]; let n = nodi.get(k);
-      if (!n) { n = [-1, 1].map(() => { const e = div('battuta'); e.append(oggetto('pausa')); r.strati.hud.insertBefore(e, cassa); return e; }); nodi.set(k, n); }
-      const x = 74 + (k.t - t) * VELOCITA, male = k.trappola && t >= molla.find(q => k.t >= q.da && k.t <= q.a)?.da;
-      n.forEach((e, j) => { e.style.transform = `translateX(${(j ? x : -x).toFixed(1)}px)`; if (male) e.classList.add('male'); });
+      if (!n) { n = [-1, 1].map(() => { const e = div(`battuta ${k.tipo}`); if (k.fine) e.style.width = `${(86 + (k.fine - k.t) * VELOCITA).toFixed(0)}px`; r.strati.hud.insertBefore(e, cassa); return e; }); nodi.set(k, n); }
+      if (!k.suonato && t >= k.t) { k.suonato = true; if (t - k.t < 400) batte(k.tipo === 'oro' ? 1.5 : 1.2, k.tipo === 'oro' ? 420 : 190); }
+      // la nota lunga arriva e poi si accorcia, entrando nel tamburo
+      const x = 74 + Math.max(0, k.t - t) * VELOCITA; if (k.fine && t > k.t) n.forEach(e => { e.style.width = `${(86 + Math.max(0, k.fine - t) * VELOCITA).toFixed(0)}px`; e.classList.add('ora'); });
+      n.forEach((e, j) => { e.style.transform = `translateX(${(j ? x : -x).toFixed(1)}px)${j ? '' : ' translateX(-100%) translateX(86px)'}`; });
     }
   });
   c.allaFine(() => { for (const n of nodi.values()) n.forEach(e => e.remove()); });
-  return { colpi, molla };
+  return colpi;
 }
 const suona = (r, v, inizio) => { const f = v.partita?.fune; if (f?.seme != null && !v.pausa) r.suoni.fune(f.brano, f.seme, inizio, r.ora); };
 
@@ -111,7 +111,7 @@ export function funeVia(r, c, v) {
   const s = schiera(r, c, v, { dur: eta < 1200 ? 1000 : 0, tesa: false }); tabellone(r, c, v);
   corsia(r, c, f, t => t - dura);
   c.alle(1150, tardi => { s.presa(true); s.muovi(0, 0, 0); if (!tardi) r.suoni.suona('scudo'); }, { sempre: true });
-  const e = div('canzone', `♪ ${brano(f.brano).titolo}`); if (f.manche === 1) e.append(Object.assign(document.createElement('small'), { textContent: 'A tempo col tamburo. Al MOLLA, fermi!' }));
+  const e = div('canzone', `♪ ${brano(f.brano).titolo}`); if (f.manche === 1) { const l = div('legenda'); for (const [k, n] of [['tocca', 'tocca'], ['tieni', 'tieni premuto'], ['oro', 'tutti insieme!']]) l.append(div(`battuta ${k}`), div('', n)); e.append(l); }
   c.alle(200, () => c.metti(e, r.strati.hud), { sempre: true });
   const n = c.metti(div('conta bassa'), r.strati.hud);
   [3, 2, 1].forEach((k, i) => c.alle(dura - 2700 + i * 900, tardi => { if (tardi) return; n.textContent = k; n.animate([{ transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 0 }], { duration: 860, fill: 'forwards' }); r.suoni.suona('tic', k === 1); }));
@@ -121,28 +121,37 @@ export function funeVia(r, c, v) {
 
 // ================================================================== si tira
 export function fune(r, c, v) {
-  let f = v.partita?.fune || {}, meta = f.pos || 0, pos = meta, prec = performance.now(), scivoli = new Map(Object.entries(f.tiri || {}).map(([id, q]) => [id, q[1]])), iC = 0, ultimo = -1e9, grido = null, pericolo = 0;
+  let f = v.partita?.fune || {}, meta = f.pos || 0, pos = meta, prec = performance.now(), iC = 0, ultimo = -1e9, tenuta = null, strappo = null, conta = null, pericolo = 0;
+  const letti = f => new Map(Object.entries(f.tiri || {}).map(([id, q]) => [id, spacca(q[1])])); let prima = letti(f);
   pentolone(r, c); vapore(r, c, 200);
   const s = schiera(r, c, v, { pos }); s.presa(true); tabellone(r, c, v);
-  const { colpi, molla } = corsia(r, c, f, t => t);
+  const colpi = corsia(r, c, f, t => t);
   suona(r, v, v.fase_inizio);
-  molla.forEach(m => {
-    c.alle(m.da, () => { r.suoni.suona('molla'); r.scossa(); grido = m; cartello(c, 'MOLLA!', 'molla', m.da, m.a - m.da - 200); });
-    c.alle(m.a, () => { grido = null; cartello(c, 'TIRA!', 'tira', m.a, 700); }, { sempre: true });
-  });
+  // "Oh... issa!": quanti della squadra hanno tirato insieme, contati mentre arrivano
+  const conteggio = () => { if (conta) for (const l of ['a', 'b']) { const tutti = s.S[l].filter(id => r.persone.get(id)?.in), n = tutti.filter(id => (prima.get(id)?.ori || 0) > (conta.base.get(id)?.ori || 0)).length; if (n !== conta[l].n) { conta[l].n = n; conta[l].e.textContent = `${n}/${tutti.length}`; conta[l].e.classList.toggle('pieno', n > 0 && n === tutti.length); if (n) conta[l].e.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 220, easing: 'ease-out' }); } } };
+  for (const k of colpi) if (k.tipo === 'oro') {
+    c.alle(k.t - 850, () => { r.suoni.suona('ohh'); cartello(c, 'OH…', 'oh', k.t - 850, 700); });
+    c.alle(k.t - 450, () => { conta = { base: new Map(prima) }; });
+    c.alle(k.t, () => { r.suoni.suona('issa'); r.scossa(); strappo = k.t; cartello(c, 'ISSA!', 'issa', k.t, 650); });
+    c.alle(k.t + 420, () => { if (!conta) return; for (const l of ['a', 'b']) conta[l] = { n: -1, e: c.metti(div(`conteggio sq-${l}`), r.strati.hud) }; const g = conta; conteggio(); c.alle(k.t + 2900, () => { if (conta === g) conta = null; g.a.e.remove(); g.b.e.remove(); }, { sempre: true }); });
+  }
   c.ogniFrame(t => {
     const ora = performance.now(), dt = Math.min(100, ora - prec); prec = ora; pos += (meta - pos) * (1 - Math.exp(-dt / 260));
-    while (iC < colpi.length && colpi[iC].t <= t) { if (!colpi[iC].trappola) ultimo = colpi[iC].t; iC++; }
-    const u = (t - ultimo) / 260, molle = grido ? Math.min(1, (t - grido.da) / 180) : 0;
-    s.muovi(pos, u < 1 ? Math.sin(u * Math.PI) * 13 : 0, molle ? +molle.toFixed(2) : 0);
+    while (iC < colpi.length && colpi[iC].t <= t) { ultimo = colpi[iC].t; if (colpi[iC].fine) tenuta = colpi[iC]; iC++; }
+    if (tenuta && t > tenuta.fine) tenuta = null;
+    const u = (t - ultimo) / 260, w = strappo == null ? 1 : (t - strappo) / 700;
+    const tira = w < 1 ? Math.sin(Math.sqrt(w) * Math.PI) * 58 : tenuta ? 30 * Math.min(1, (t - tenuta.t) / 220) + Math.sin(t / 28) * 2 : u < 1 ? Math.sin(u * Math.PI) * 13 : 0;
+    s.muovi(pos, tira, 0);
     if (Math.abs(pos) > .6 && ora > pericolo) { pericolo = ora + 1100; r.suoni.suona('oh'); const l = pos > 0 ? 'b' : 'a', P = r.persone.get(s.S[l][0]); if (P?.in) { const q = r.punto(P, 'testa'); r.particelle.gocce(q.x, q.y - 40, 5); } }
   });
   return { aggiorna(v) {
     f = v.partita?.fune || f; meta = f.pos || 0; suona(r, v, v.fase_inizio); escono(r, v, s.ids);
-    for (const [id, q] of Object.entries(f.tiri || {})) {
-      const P = r.persone.get(id), prima = scivoli.get(id) || 0; scivoli.set(id, q[1]);
-      if (q[1] > prima && P?.in) { P.anima('colpito'); const k = r.punto(P, 'testa'); r.particelle.stelline(k.x, k.y, 7); r.suoni.suona('ahi'); }
+    const adesso = letti(f);
+    for (const [id, q] of adesso) {
+      const P = r.persone.get(id);
+      if (q.scivoli > (prima.get(id)?.scivoli || 0) && P?.in) { P.anima('colpito'); const k = r.punto(P, 'testa'); r.particelle.stelline(k.x, k.y, 7); r.suoni.suona('ahi'); }
     }
+    prima = adesso; if (conta?.a) conteggio();
     for (const id of s.ids) r.persone.get(id)?.mostra({ online: inLinea(v, id) });
   } };
 }
