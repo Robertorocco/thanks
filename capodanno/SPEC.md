@@ -167,3 +167,6 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 
 ## Dall'avatar alla lobby
 - Finito l'avatar, "Entra nella lobby" porta a `../?festa=...&nuovo=<id>`: il proprio avatar e' in cima ("Sei tu?"), uno fatto per un altro e' il primo della griglia, evidenziato. Chi era gia' in lobby con un altro avatar puo' cambiare.
+
+## Cuori e shot
+- Al primo `avvia` della serata (`config.regole_dette` falso) si passa per la fase `benvenuto` (13000): la TV spiega cuori e shot con tre vignette, i telefoni dicono "Guarda la TV". Poi `comincia` fa partire la prima fase del gioco. `nuova_serata` e il comando host `rispiega` la rimettono in programma.

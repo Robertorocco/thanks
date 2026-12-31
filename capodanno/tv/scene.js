@@ -398,4 +398,7 @@ function ciabatta(r, c, v, re, vit) {
   return {};
 }
 
-export const SCENE = { sfida_via: sfidaVia, sfida, sfida_esito: sfidaEsito, squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };
+// La prima volta della serata: cuori e shot, poi comincia il gioco.
+function benvenuto(r, c, v) { r.persone.solo([], 300); tutorial(r, c, 'cuori', 300, v.fase_fine - v.fase_inizio - 150); return {}; }
+
+export const SCENE = { benvenuto, sfida_via: sfidaVia, sfida, sfida_esito: sfidaEsito, squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };

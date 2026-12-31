@@ -6,9 +6,9 @@ import { salotto, divano, terrazza, west, palcoscenico, cenone, OGGETTI } from '
 import { SCENE } from './scene.js';
 import { qrcode } from '../comune/qrcode.mjs';
 
-const FONDALE = { squadre: 'cenone', fune_via: 'cenone', fune: 'cenone', fune_esito: 'cenone', lobby: 'salotto', raduno: 'terrazza', scelta: 'terrazza', esito: 'terrazza', duello_passi: 'west', duello_attesa: 'west', duello_esito: 'west', vincitore: 'palco', premio: 'palco', premio_scena: 'palco' };
+const FONDALE = { benvenuto: 'palco', squadre: 'cenone', fune_via: 'cenone', fune: 'cenone', fune_esito: 'cenone', lobby: 'salotto', raduno: 'terrazza', scelta: 'terrazza', esito: 'terrazza', duello_passi: 'west', duello_attesa: 'west', duello_esito: 'west', vincitore: 'palco', premio: 'palco', premio_scena: 'palco' };
 const CASA = { bandiere: 'palco', frecce: 'terrazza', mestolo: 'cenone', ritmo: 'palco' };   // le sfide hanno le stesse fasi, ma ognuna il suo posto
-const BRANO = { lobby: 'lobby', squadre: 'lobby', raduno: 'teso', scelta: 'teso', esito: 'teso', duello_passi: 'west' };
+const BRANO = { benvenuto: 'lobby', lobby: 'lobby', squadre: 'lobby', raduno: 'teso', scelta: 'teso', esito: 'teso', duello_passi: 'west' };
 export const div = (cls, testo) => { const d = document.createElement('div'); d.className = cls; if (testo != null) d.textContent = testo; return d; };
 export const oggetto = (nome, cls = '') => { const d = div(`ogg ${cls}`); d.innerHTML = OGGETTI[nome](); return d; };
 
