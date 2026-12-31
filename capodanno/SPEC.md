@@ -178,3 +178,6 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 - Domanda: `sfida.dati = {da, tempo, topic, domanda, risposte:[4]}`; le risposte si aprono a `da`. RPC `sfida` con valore 0..3, oppure 4 = passo. Vale la prima.
 - Punti: giusta = 100 - t, con t da 0 a 100 lungo i 15 s; sbagliata -25; passo o niente 0. Parita' finale: piu' risposte giuste, poi il caso. Perdono un cuore tutti tranne il primo.
 - Domande in `capodanno.quiz` (25 topic x 12), SOLO nel database: mai nel repo, chi gioca non deve poterle leggere. Escono prima quelle uscite meno (`usata`). Le prove usano domande finte (`test/server.mjs`).
+
+## Aggiornamento automatico
+A ogni pubblicazione si aumenta `VERSIONE` in `comune/config.js`. `comune/versione.js` la controlla ogni 45 s circa; se e' cambiata rinfresca i file nella cache del browser. I telefoni si ricaricano da soli, solo in lobby e senza domande aperte (l'avatar resta). La TV mostra "Tocca per aggiornare", solo in lobby, perche' ricaricandosi da sola perderebbe audio e schermo intero. Ogni versione si prova una volta sola per scheda.

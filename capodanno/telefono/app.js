@@ -1,6 +1,7 @@
 // Pagina del telefono: sessione, ciclo di aggiornamento, scelta della schermata. Lo stato vive nel database.
 import { chiama, avviaStato, oraServer, memoria, CODICE_FESTA } from '../comune/api.js';
 import { VERSIONE } from '../comune/config.js';
+import { sorveglia } from '../comune/versione.js';
 import { h, faccia, tasto, tieni } from './util.js';
 import { icona } from './icone.js';
 import * as S from './viste.js';
@@ -221,3 +222,5 @@ window.__partito = true;
 avvia();
 disegna();
 host.inizia();
+// versione nuova: ci si aggiorna da soli, ma mai durante una partita o con una domanda aperta. Il token resta, quindi si torna nel proprio posto
+sorveglia(ricarica => { if (!aperte.size && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && (!app.token || app.vista?.fase === 'lobby')) ricarica(); });
