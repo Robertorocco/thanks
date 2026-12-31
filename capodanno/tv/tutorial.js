@@ -54,6 +54,11 @@ const TUTORIAL = {
     [`<g clip-path="url(#t-bordo)">${faccia(-70, -20, .8, 't-giu')}</g>` + pentola.replace('<path', '<g transform="translate(-70,20) scale(.55)"><path') + '</g>' + tel(`<circle r="44" fill="#6a78a5" ${T}/>`, 90) + mano(98, 14, 't-molla'), 'Molla: giù, e non risali più'],
     [faccia(0, 0, .8, 't-botta', '#ffd2ad', true) + pentola + ico('mestolo', 10, -70, 130, 't-cala'), 'Il mestolo prende chi è fuori'],
   ] },
+  quiz: { nome: 'Il quizzone', fine: 'Sei domande: vince chi fa più punti', passi: [
+    [tasto(-78, -10, 132, 150, '#7a48ec', scritta('?', -78, 18, 90)) + tasto(78, -10, 132, 150, '#28a869', scritta('?', 78, 18, 90), 't-premi') + mano(88, 40, 't-tocca'), 'Votate l’argomento: dura tre domande'],
+    [scritta('+100', 0, -34, 100, '#7dffbe', 't-pulsa') + `<rect x="-130" y="26" width="260" height="38" rx="19" fill="#141a3c" ${T}/><rect x="-124" y="32" width="150" height="26" rx="13" fill="#ffc83d"/>`, 'Prima rispondi, più punti fai'],
+    [scritta('−25', 0, -34, 100, '#ff8f98') + tasto(0, 60, 190, 74, '#4b5bb5', scritta('Passo', 0, 76, 44, '#fff4dc'), 't-premi'), 'Errore: −25. Se non sai, passa'],
+  ] },
   ritmo: { nome: 'A ritmo', fine: 'Vince la media migliore: gli ultimi giri valgono di più', passi: [
     [righe + [[-95, 0], [-32, 0], [32, 1], [95, 0]].map(([x, s], i) => nota(x, s, i)).join(''), 'Ascolta il ritmo'],
     [tel(tasto(0, -48, 100, 78, '#ffc020', ico('piatto', 0, -48, 60)) + tasto(0, 46, 100, 78, '#ef3e4a', ico('grancassa', 0, 46, 60), 't-premi')) + mano(20, 54, 't-tocca'), 'Ripetilo uguale'],

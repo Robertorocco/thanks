@@ -55,6 +55,7 @@ const D = {
   bandiera: `<g ${C}><path d="M14 6v54" fill="none" stroke-width="9"/><path d="M14 6v54" fill="none" stroke="#e8c48a" stroke-width="3"/><path d="M16 8c10-5 16 4 24 1s10-4 16-1v27c-6-3-9-2-16 1s-14-6-24-1z" fill="#ef3e4a"/></g>`,
   freccia: `<path ${C} d="M32 5l25 26H43v27H21V31H7z" fill="#ffc83d"/>`,
   mestolo: `<g ${C}><path d="M46 4L34 34" fill="none" stroke-width="11"/><path d="M46 4L34 34" fill="none" stroke="#c98549" stroke-width="5"/><path d="M6 34h46c0 16-10 25-23 25S6 50 6 34z" fill="#aeb9d6"/></g>`,
+  quiz: `<g ${C}><path d="M10 8h44a5 5 0 0 1 5 5v29a5 5 0 0 1-5 5H35L21 59V47H10a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z" fill="#ffc83d"/></g><path d="M24 21q0-7 8-7t8 7q0 4-4 6.500t-4 5" fill="none" stroke="#0b0f26" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="39.500" r="3" fill="#0b0f26"/>`,
   piatto: `<g ${C}><path d="M32 26v34" fill="none" stroke-width="8"/><ellipse cx="32" cy="26" rx="28" ry="10" fill="#ffc83d" transform="rotate(-10 32 26)"/><ellipse cx="32" cy="22" rx="9" ry="6" fill="#ff9f1c" transform="rotate(-10 32 22)"/></g>`,
   fune: `<g ${C}><path d="M3 22c10-8 18 8 29 0s19-8 29 0" fill="none" stroke-width="13"/><path d="M3 22c10-8 18 8 29 0s19-8 29 0" fill="none" stroke="#d9a860" stroke-width="6"/><path d="M25 22h14v18l-7-5-7 5z" fill="#ef3e4a"/><path d="M12 44h40c0 11-6 16-20 16S12 55 12 44z" fill="#8d9ac0"/><path d="M9 44h46" stroke-width="5"/></g>`,
   zzz: `<g ${L}><path d="M8 30h16L8 52h16M36 10h18L36 32h18"/></g>`,

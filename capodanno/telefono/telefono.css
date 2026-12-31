@@ -318,3 +318,20 @@ body[data-vista=fune] #sfondo{background:linear-gradient(#123b3f,#1f6a5c)}
 @media (orientation:landscape) and (max-height:430px) and (min-width:480px){
   body::after{content:'Gira il telefono';position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:var(--notte);font:400 40px var(--titolo)}
 }
+
+/* ---- il quizzone ---- */
+.c-quiz{background:#c9731b;grid-column:1/-1;min-height:96px}
+.quiz{display:flex;flex-direction:column;gap:10px;padding-top:4px;min-height:0}
+.quiz .alto{margin:0;padding-right:62px;text-align:center;font:400 21px/1.15 var(--titolo);color:var(--oro);min-height:44px;display:grid;place-items:center}
+.quiz .titolo{margin:0;font-size:44px;min-height:0;text-align:center}.quiz .titolo.domanda{font-size:clamp(20px,6vw,25px);line-height:1.12;text-wrap:balance}
+.quiz .titolo.punti{font-size:84px;line-height:1}.quiz .titolo.bene{color:var(--verde)}.quiz .titolo.male{color:#ff6b74}
+.quiz-barra{flex:none;height:18px;border:4px solid var(--contorno);border-radius:12px;background:var(--contorno);overflow:hidden}.quiz-barra i{display:block;height:100%;background:var(--oro);border-radius:8px;transform-origin:0 50%}
+.quiz .voci{flex:1;min-height:0;display:grid;gap:11px;grid-auto-rows:1fr}
+.quiz .voci button{position:relative;display:flex;align-items:center;gap:14px;border:5px solid var(--contorno);border-radius:24px;padding:4px 16px;box-shadow:0 6px 0 var(--contorno),inset 0 4px 0 rgba(255,255,255,.25);font:400 clamp(20px,6.200vw,27px)/1.08 var(--titolo);color:#fff4dc;text-align:left;touch-action:none;min-height:0;transition:opacity .15s}
+.quiz .voci.due button{justify-content:center;text-align:center;font-size:clamp(30px,10vw,44px)}
+.quiz .voci b{flex:none;width:1.500em;height:1.500em;display:grid;place-items:center;border-radius:50%;background:var(--contorno);color:#fff4dc;font-weight:400}
+.quiz .q0{background:#c42b3f}.quiz .q1{background:#2f63b8}.quiz .q2{background:#b8630f}.quiz .q3{background:#1f8a58}.quiz .due .q0{background:#7a48ec}.quiz .due .q1{background:#1f8a58}
+.quiz .passo{flex:none;align-self:center;width:62%;min-height:54px;border:5px solid var(--contorno);border-radius:22px;background:#4b5bb5;color:#fff4dc;font:400 24px/1 var(--titolo);box-shadow:0 5px 0 var(--contorno);touch-action:none}.quiz .passo[hidden],.quiz-barra[hidden]{display:none}
+.quiz[data-fase=sfida]:not(.aperta):not(.fatto) .voci button{opacity:0}.quiz[data-fase=sfida]:not(.aperta):not(.fatto) .passo{opacity:.35}
+.quiz.fatto button:not(.mio){filter:grayscale(.8) brightness(.45)}.quiz button.mio{outline:6px solid var(--panna);outline-offset:-2px}
+.quiz button.giusta{background:#28a869}.quiz button.errata{background:#c42b3f}.quiz button.spenta{background:#38468f;filter:brightness(.6)}
