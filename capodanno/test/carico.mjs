@@ -138,7 +138,7 @@ async function agisci(c) {
   }
   if (v.fase === 'scelta' && io?.vivo && caso(0.93)) {
     c.fatto = chiave; await pausa(Math.random() * 5200 * T);
-    const mossa = () => { const s = io.colpi > 0 && caso(0.6); return { p_token: c.token, p_turno: p.turno, p_azione: s ? 'spara' : caso(0.6) ? 'ricarica' : 'scudo', p_lato: s ? uno(['sx', 'dx']) : null }; };
+    const mossa = () => { const s = io.colpi > 0 && caso(0.6); return { p_token: c.token, p_turno: p.turno, p_azione: s ? 'spara' : caso(0.6) || io.scudi >= 2 ? 'ricarica' : 'scudo', p_lato: s ? uno(['sx', 'dx']) : null }; };
     doppio('scegli', mossa()); if (caso(0.15)) { await pausa(300 * T); http('scegli', mossa()); }
   } else if (v.fase === 'duello_passi' && io?.vivo && caso(0.05)) { c.fatto = chiave; await pausa(Math.random() * 6000 * T); doppio('spara_duello', { p_token: c.token, p_t: Date.now() + Math.random() }); }
   else if (v.fase === 'duello_attesa' && io?.vivo) {

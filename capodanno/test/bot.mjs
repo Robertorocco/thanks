@@ -39,7 +39,7 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
         } else if (v.fase === 'scelta' && io?.vivo) {
           fatto = chiave; await pausa(300 + Math.random() * 2500);
           const spara = io.colpi > 0 && Math.random() < 0.55;
-          await chiama('scegli', { p_token: token, p_turno: p.turno, p_azione: spara ? 'spara' : Math.random() < 0.55 ? 'ricarica' : 'scudo', p_lato: spara ? (Math.random() < 0.5 ? 'sx' : 'dx') : null });
+          await chiama('scegli', { p_token: token, p_turno: p.turno, p_azione: spara ? 'spara' : Math.random() < 0.55 || io.scudi >= 2 ? 'ricarica' : 'scudo', p_lato: spara ? (Math.random() < 0.5 ? 'sx' : 'dx') : null });
         } else if (v.fase === 'duello_attesa' && io?.vivo) {
           fatto = chiave; await pausa(3000 + Math.random() * 6000);
           await chiama('spara_duello', { p_token: token, p_t: null });

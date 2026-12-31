@@ -340,6 +340,7 @@ export function vistaGioco(ctx) {
       else if (mio) dici('Sei fuori!', mio.uccisori?.length ? `Ti ha preso ${nomi(mio.uccisori)}` : '', 'male');
       else if (presi.length) dici('Preso!', nomi(presi.map(m => m.id)), 'bene');
       else if (mira.length && mia?.azione === 'scudo') dici('Parato!', nomi(mira), 'bene');
+      else if (mia?.azione === 'spara' && az[mia.bersaglio]?.azione === 'spara') dici('Scontro!', 'Colpi annullati', 'oro');
       else if (mia?.azione === 'spara') dici('Niente!', `${nomeDi(v, mia.bersaglio)} ha parato`, '');
       else if (mia?.azione === 'ricarica') dici('+1 colpo', '', 'oro');
       else if (mia?.azione === 'scudo') dici('Al sicuro', '', 'bene');
@@ -358,10 +359,12 @@ export function vistaGioco(ctx) {
       io.metti(me, { colpi: inizio ? null : st.colpi ?? 0, kill: inizio ? null : st.kill ?? 0, cuori: null, contaShot: false });
       colpi.metti(st.colpi ?? 0);
       const rotti = !!p.scudi_rotti;
-      if (B.scudo._r !== rotti) { B.scudo._r = rotti; B.scudo.firstChild.replaceChildren(icona(rotti ? 'scudorotto' : 'scudo')); B.scudo.classList.toggle('spento', rotti); }
+      if (B.scudo._r !== rotti) { B.scudo._r = rotti; B.scudo.firstChild.replaceChildren(icona(rotti ? 'scudorotto' : 'scudo')); }
       if (v.fase !== 'esito') {      // nell'esito restano com'erano quando ho scelto
         B['spara-sx'].classList.toggle('spento', !st.colpi); B['spara-dx'].classList.toggle('spento', !st.colpi);
         B.ricarica.classList.toggle('spento', (st.colpi ?? 0) >= 6);
+        const troppi = v.fase === 'scelta' && (st.scudi ?? 0) >= 2;      // mai tre scudi di fila
+        B.scudo.classList.toggle('spento', rotti || troppi); testo(B.scudo.lastChild, troppi && !rotti ? 'Max 2' : 'Scudo');
       }
       avviso.hidden = !(rotti && v.fase === 'scelta');
       if (!avviso.firstChild) avviso.append(icona('scudorotto'), 'Scudi rotti!');

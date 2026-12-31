@@ -132,8 +132,8 @@ function scelta(r, c, v) {
 }
 
 // Lampo, tracciante e impatto. Va sempre verso il bersaglio vero dell'esito.
-function tracciante(r, c, da, a, { parato = false } = {}) {
-  const P = r.punto(da, 'pistola'), Q = parato ? r.punto(a, 'cuore') : r.punto(a, 'testa');
+function tracciante(r, c, da, a, { parato = false, scontro = 0 } = {}) {
+  const P = r.punto(da, 'pistola'), W = scontro && r.punto(a, 'pistola'), Q = scontro ? { x: (P.x + W.x) / 2, y: (P.y + W.y) / 2 } : parato ? r.punto(a, 'cuore') : r.punto(a, 'testa');
   if (parato) { const d = Math.hypot(Q.x - P.x, Q.y - P.y) || 1, k = a.h * .2; Q.x -= (Q.x - P.x) / d * k; Q.y -= (Q.y - P.y) / d * k; }
   const dx = Q.x - P.x, dy = Q.y - P.y, L = Math.hypot(dx, dy), g = Math.atan2(dy, dx);
   const e = c.metti(div('tracciante')); e.style.width = `${L}px`; e.style.transform = `translate(${P.x}px,${P.y}px) rotate(${g}rad)`;
@@ -142,7 +142,11 @@ function tracciante(r, c, da, a, { parato = false } = {}) {
   palla.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${L}px)` }], { duration: 170, fill: 'forwards' });
   r.particelle.fumo(P.x, P.y, 5, 20); setTimeout(() => palla.remove(), 180); setTimeout(() => e.remove(), 640);
   c.alle(c.adesso() + 165, () => {
-    if (parato) { r.particelle.scoppio(Q.x, Q.y, { n: 14, col: '#ffe08a', forza: 520, r: 6, vita: .45 }); r.suoni.suona('parato'); const o = c.metti(div('onda')); o.style.transform = `translate(${Q.x}px,${Q.y}px)`; setTimeout(() => o.remove(), 450); a.a.el.animate?.([{ transform: 'none' }, { transform: `translateX(${Math.sign(dx) * 14}px)` }, { transform: 'none' }], { duration: 240 }); }
+    if (scontro) {      // i due proiettili si incontrano a meta' strada: lo scoppio lo fa il primo
+      if (scontro > 1) return;
+      r.particelle.scoppio(Q.x, Q.y, { n: 26, col: '#ffe08a', forza: 640, r: 8, vita: .6 }); r.particelle.stelline(Q.x, Q.y, 12); r.particelle.fumo(Q.x, Q.y, 8, 30); r.suoni.suona('parato');
+      const o = c.metti(div('onda')); o.style.transform = `translate(${Q.x}px,${Q.y}px)`; setTimeout(() => o.remove(), 450);
+    } else if (parato) { r.particelle.scoppio(Q.x, Q.y, { n: 14, col: '#ffe08a', forza: 520, r: 6, vita: .45 }); r.suoni.suona('parato'); const o = c.metti(div('onda')); o.style.transform = `translate(${Q.x}px,${Q.y}px)`; setTimeout(() => o.remove(), 450); a.a.el.animate?.([{ transform: 'none' }, { transform: `translateX(${Math.sign(dx) * 14}px)` }, { transform: 'none' }], { duration: 240 }); }
     else r.particelle.stelline(Q.x, Q.y, 9);
   });
 }
@@ -177,11 +181,12 @@ function esito(r, c, v) {
   // 2) mira, poi spari quasi insieme
   const T0 = 1250, passo = spari.length > 1 ? Math.min(140, 650 / (spari.length - 1)) : 0;
   c.alle(820, tardi => { for (const id of spari) { const b = P(az[id].bersaglio); P(id).posa('spara-' + (b ? verso(P(id), b) : 'dx')); } if (!tardi && spari.length) r.suoni.suona('clic'); }, { sempre: true });
-  spari.forEach((id, i) => c.alle(T0 + i * passo, () => {
+  const contro = id => { const b = az[id].bersaglio; return az[b]?.azione === 'spara' && az[b].bersaglio === id ? spari.indexOf(b) : -1; };
+  spari.forEach((id, i) => c.alle(T0 + (contro(id) < 0 ? i : Math.min(i, contro(id))) * passo, () => {
     const p = P(id), b = P(az[id].bersaglio); if (!p) return;
     p.anima('sparo-' + (b ? verso(p, b) : 'dx')); p.mostra({ colpi: es.nullo ? 0 : stato7(v, id).colpi ?? 0 });
-    if (b) tracciante(r, c, p, b, { parato: az[b.id]?.azione === 'scudo' && !morto.has(b.id) && !es.nullo });
-    if (b && morto.has(b.id)) c.alle(c.adesso() + 170, () => { { b.anima('colpito'); if (az[b.id]?.azione === 'scudo') { const q = r.punto(b, 'cuore'), s = c.metti(oggetto('scudorotto', 'spezzato spaccato')); s.style.transform = `translate(${q.x - 60}px,${q.y - 66}px)`; setTimeout(() => s.remove(), 900); } } });
+    if (b) tracciante(r, c, p, b, { parato: az[b.id]?.azione === 'scudo' && !morto.has(b.id) && !es.nullo, scontro: contro(id) < 0 ? 0 : i < contro(id) ? 1 : 2 });
+    if (b && morto.has(b.id) && contro(id) < 0) c.alle(c.adesso() + 170, () => { { b.anima('colpito'); if (az[b.id]?.azione === 'scudo') { const q = r.punto(b, 'cuore'), s = c.metti(oggetto('scudorotto', 'spezzato spaccato')); s.style.transform = `translate(${q.x - 60}px,${q.y - 66}px)`; setTimeout(() => s.remove(), 900); } } });
     r.suoni.suona('sparo');
   }));
   // 3) cadono

@@ -14,13 +14,15 @@ const ids = g => g.map(x => x.id), casa = v => v[Math.floor(Math.random() * v.le
 const P = (g, extra = {}) => ({ n: 1, gioco: '007', turno: 3, scudi_rotti: false, cerchio: ids(g), stato: Object.fromEntries(g.map((x, i) => [x.id, { vivo: true, colpi: i % 4, kill: i % 3, scelto: i % 3 === 0 }])), ...extra });
 
 // Un turno finto ma coerente con le regole.
-function turno(cerchio, stato, { scudiRotti = false, nullo = false } = {}) {
+function turno(cerchio, stato, { scudiRotti = false, nullo = false, scontro = false } = {}) {
   const n = cerchio.length, azioni = {}, s = JSON.parse(JSON.stringify(stato));
   cerchio.forEach((id, i) => { const dx = cerchio[(i + 1) % n], sx = cerchio[(i - 1 + n) % n], r = Math.random();
     if (nullo) { s[id].colpi = Math.max(1, s[id].colpi); azioni[id] = { azione: 'spara', bersaglio: dx }; }
-    else if (r < .36 && s[id].colpi > 0) azioni[id] = { azione: 'spara', bersaglio: Math.random() < .5 ? dx : sx }; else if (r < .66) azioni[id] = { azione: 'scudo' }; else if (r < .95) azioni[id] = { azione: 'ricarica' }; });
+    else if (scontro) { s[id].colpi = Math.max(1, s[id].colpi); azioni[id] = i < n - n % 2 ? { azione: 'spara', bersaglio: i % 2 ? sx : dx } : { azione: 'ricarica' }; }
+    else if (r < .36 && s[id].colpi > 0) azioni[id] = { azione: 'spara', bersaglio: Math.random() < .5 ? dx : sx }; else if (r < .66 && !(s[id].scudi >= 2)) azioni[id] = { azione: 'scudo' }; else if (r < .95) azioni[id] = { azione: 'ricarica' }; });
   const colpiti = new Map();
-  for (const id in azioni) { const a = azioni[id]; if (a.azione === 'spara') { s[id].colpi--; if (scudiRotti || azioni[a.bersaglio]?.azione !== 'scudo') colpiti.set(a.bersaglio, [...(colpiti.get(a.bersaglio) || []), id]); } if (a.azione === 'ricarica') s[id].colpi = Math.min(6, s[id].colpi + 1); }
+  for (const id in azioni) { const a = azioni[id]; if (a.azione === 'spara') { s[id].colpi--; if (azioni[a.bersaglio]?.bersaglio !== id && (scudiRotti || azioni[a.bersaglio]?.azione !== 'scudo')) colpiti.set(a.bersaglio, [...(colpiti.get(a.bersaglio) || []), id]); } if (a.azione === 'ricarica') s[id].colpi = Math.min(6, s[id].colpi + 1); }
+  for (const id of cerchio) s[id].scudi = azioni[id]?.azione === 'scudo' ? (s[id].scudi || 0) + 1 : 0;
   const tutti = colpiti.size === n; if (tutti) for (const id of cerchio) s[id].colpi = 0;
   const morti = tutti ? [] : [...colpiti].map(([id, uccisori]) => ({ id, uccisori, causa: 'sparo' }));
   for (const m of morti) { s[m.id].vivo = false; for (const u of m.uccisori) s[u].kill++; }
@@ -50,6 +52,7 @@ export const PROVE = {
   'scudi rotti': n => base('scelta', 5000, G(n), P(G(n), { scudi_rotti: true })),
   esito: n => { const g = G(n), e = esitoDi(g); return base('esito', e.d, g, e.p); },
   'esito scudi rotti': n => { const g = G(n), e = esitoDi(g, { scudiRotti: true }); return base('esito', e.d, g, e.p); },
+  scontro: n => { const g = G(n), e = esitoDi(g, { scontro: true }); return base('esito', e.d, g, e.p); },
   nullo: n => { const g = G(n), e = esitoDi(g, { nullo: true }); return base('esito', e.d, g, e.p); },
   sonno: n => { const g = G(n), p = P(g), c = p.cerchio; const m = c.filter((_, i) => i % 4 === 0); return base('esito', 5000, g, { ...p, cerchio: c.filter(x => !m.includes(x)), esito: { azioni: {}, morti: m.map(id => ({ id, uccisori: [], causa: 'sonno' })), nullo: false, cerchio_prima: c } }); },
   passi: n => base('duello_passi', 8000, G(Math.max(2, n)), D(G(Math.max(2, n)))),
