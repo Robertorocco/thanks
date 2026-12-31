@@ -94,7 +94,8 @@ export function vistaScegli(ctx) {
     testo(link.lastChild, g ? 'Cambia le tue foto' : 'Crea il tuo avatar');
     link.classList.toggle('oro', !g);
     vuoto.hidden = avatar.length > 0;
-    lista(griglia, avatar.filter(a => a !== g), a => a.id, a => {
+    const nuovo = ctx.app.nuovo;
+    lista(griglia, avatar.filter(a => a !== g).sort((a, b) => (b.id === nuovo) - (a.id === nuovo)), a => a.id, a => {
       const b = h('button', { class: 'carta-avatar' }, faccia(a), h('b', { class: 'nome' }), h('i', { class: 'bollo' }, icona('chiuso')));
       b.addEventListener('click', () => tocca(b._g));
       return b;
@@ -102,7 +103,7 @@ export function vistaScegli(ctx) {
       n._g = a;
       n.firstChild.metti(a);
       testo(n.children[1], a.nick);
-      n.classList.toggle('preso', !!a.occupato);
+      n.classList.toggle('preso', !!a.occupato); n.classList.toggle('nuovo', a.id === nuovo && !a.occupato);
       n.setAttribute('aria-disabled', !!a.occupato);
     });
   }

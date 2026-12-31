@@ -47,6 +47,7 @@ input::placeholder{color:#a9afcb}
 .btn:disabled{opacity:.6}
 .oro{background:var(--oro)}.rosso{background:var(--rosso);color:#fff}.blu{background:#4a72ff;color:#fff}
 .btn.grande{min-height:68px;font-size:29px}
+a.btn{text-decoration:none}
 .alto{flex-direction:column;gap:5px;min-height:98px}
 .alto svg{width:46px;height:40px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round}
 .file{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:0;cursor:pointer}

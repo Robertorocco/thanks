@@ -81,6 +81,7 @@ section>footer{flex:none;display:flex;flex-direction:column;align-items:center;g
 .carta-avatar .nome{font-size:17px;padding:0 4px}
 .carta-avatar .bollo{display:none;position:absolute;right:6px;top:6px;padding:6px;border-radius:50%;background:var(--contorno);color:var(--panna)}
 .bollo .ico{width:16px;height:16px}
+.carta-avatar.nuovo{background:var(--viola);outline:4px solid var(--oro);outline-offset:1px}
 .carta-avatar.preso{background:var(--notte2);box-shadow:none;transform:none}
 .carta-avatar.preso>.faccia{filter:grayscale(1) brightness(.55)}.carta-avatar.preso .nome{opacity:.5}.carta-avatar.preso .bollo{display:block}
 .carta-avatar .cuori .ico{width:20px;height:20px}
