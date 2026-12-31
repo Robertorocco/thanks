@@ -275,3 +275,4 @@ body{position:fixed;inset:0;margin:0;overflow:clip}
 .t-nota{animation:t-nota 2s infinite;animation-delay:calc(var(--i)*.35s)}@keyframes t-nota{0%,22%,100%{transform:none;filter:brightness(.55)}8%{transform:scale(1.35);filter:none}}
 .t-nuova{animation:t-nuova 1.4s cubic-bezier(.3,1.6,.5,1) infinite}@keyframes t-nuova{0%,25%{transform:scale(0)}50%,100%{transform:scale(1)}}
 .titolone:has(~.tutorial),.insegna-sq:has(~.tutorial){visibility:hidden}
+.t-perso{animation:t-perso 1.8s ease-in infinite}@keyframes t-perso{0%,35%{transform:none;opacity:1}60%,100%{transform:translateY(70px) rotate(25deg) scale(.6);opacity:0}}

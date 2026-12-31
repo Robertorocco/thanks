@@ -4,7 +4,7 @@ import { h, testo, lista, vibra, faccia, foto, cuori, tasto, unaVolta } from './
 import { icona } from './icone.js';
 
 import { SFIDE } from '../comune/sfide.js';
-const FASI = { lobby: 'Lobby', raduno: 'Si comincia', scelta: 'Scelta', esito: 'Spari', duello_passi: 'Duello', duello_attesa: 'Duello', duello_esito: 'Duello', vincitore: 'Vincitore', premio: 'Premio', premio_scena: 'Premio', squadre: 'Squadre', fune_via: 'Tiro alla fune', fune: 'Tiro alla fune', fune_esito: 'Tiro alla fune', sfida_via: 'Sfida', sfida: 'Sfida', sfida_esito: 'Sfida' };
+const FASI = { benvenuto: 'Cuori e shot', lobby: 'Lobby', raduno: 'Si comincia', scelta: 'Scelta', esito: 'Spari', duello_passi: 'Duello', duello_attesa: 'Duello', duello_esito: 'Duello', vincitore: 'Vincitore', premio: 'Premio', premio_scena: 'Premio', squadre: 'Squadre', fune_via: 'Tiro alla fune', fune: 'Tiro alla fune', fune_esito: 'Tiro alla fune', sfida_via: 'Sfida', sfida: 'Sfida', sfida_esito: 'Sfida' };
 
 export function creaHost(ctx) {
   let chiave = memoria.leggi('host'), dentro = false, v = null, scheda = 'gioco', aperto = false, timerFoto = 0;
@@ -148,7 +148,7 @@ export function creaHost(ctx) {
       el.classList.toggle('assente', !x.online); el.classList.toggle('beve', !!x.deve_bere);
       c.metti(vale(x, 'cuori')); testo(s.lastChild, vale(x, 'shot')); testo(cc.n, vale(x, 'cuori')); testo(cs.n, vale(x, 'shot'));
       sotto.hidden = espanso !== id; bevuto.hidden = !x.deve_bere;
-      elimina.disabled = !v.partita?.cerchio?.includes(id) || !['raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito'].includes(v.fase);
+      elimina.disabled = !v.partita?.cerchio?.includes(id) || !['benvenuto', 'raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito'].includes(v.fase);
     };
     return el;
   }
@@ -220,6 +220,7 @@ export function creaHost(ctx) {
   const rigaLink = (ic, nome, titolo, d) => h('div', { class: 'riga-link' }, icona(ic), h('b', {}, nome),
     h('button', { class: 'tondo', 'aria-label': `Copia link ${nome}`, onclick: () => copia(link(d)) }, icona('copia')),
     h('button', { class: 'tondo oro', 'aria-label': `Condividi link ${nome}`, onclick: () => condividi(titolo, link(d)) }, icona('condividi')));
+  const rispiega = tasto('cuore', 'Rispiega cuori e shot', unaVolta(async () => { if ((await cmd('rispiega'))?.ok) ctx.toast('Al prossimo gioco'); }), 'largo');
   const nuova = tasto('bang', 'Nuova serata', unaVolta(async () => {
     if (!await ctx.conferma({ nomeIcona: 'bang', titolo: 'Nuova serata?', dettaglio: 'Lobby vuota, cuori pieni, shot a zero', si: 'Avanti', pericolo: true })) return;
     if (!await ctx.conferma({ nomeIcona: 'bang', titolo: 'Sicuro sicuro?', dettaglio: 'Si perdono tutti i conteggi', si: 'Sì, azzera', pericolo: true })) return;
@@ -232,7 +233,7 @@ export function creaHost(ctx) {
     h('h3', {}, 'Link'), rigaLink('matita', 'Crea avatar', 'Crea il tuo avatar per Capodanno', 'avatar/'), rigaLink('tv', 'TV', 'Schermo TV', 'tv/'),
     h('h3', {}, 'Perde un cuore'), h('div', { class: 'segmento' }, bTutti, bPrimo),
     h('h3', {}, 'Tempo per turno'), h('div', { class: 'conta sola' }, h('button', { class: 'tondo', 'aria-label': 'Meno', onclick: () => sec(-1) }, icona('meno')), nSec, h('button', { class: 'tondo', 'aria-label': 'Più', onclick: () => sec(1) }, icona('piu'))),
-    h('h3', {}, 'Serata'), h('div', { class: 'colonna' }, bBlocca, nuova, esciHost));
+    h('h3', {}, 'Serata'), h('div', { class: 'colonna' }, bBlocca, rispiega, nuova, esciHost));
 
   // ---------------------------------------------------------------- disegno (solo la scheda aperta)
   const PAGINE = {

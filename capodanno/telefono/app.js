@@ -132,7 +132,7 @@ addEventListener('storage', e => {
 // ---------------------------------------------------------------- quale schermata
 const VISTE = {
   senza: S.vistaSenza, carico: S.vistaCarico, scegli: S.vistaScegli, lobby: S.vistaLobby, shot: S.vistaShot, gioco: S.vistaGioco,
-  spettatore: S.vistaSpettatore, duello: S.vistaDuello, tifo: S.vistaTifo, finale: S.vistaFinale, premio: S.vistaPremio, fune: vistaFune, sfida: vistaSfida,
+  spettatore: S.vistaSpettatore, duello: S.vistaDuello, tifo: S.vistaTifo, finale: S.vistaFinale, premio: S.vistaPremio, fune: vistaFune, sfida: vistaSfida, riserva: S.vistaRiserva,
 };
 function quale() {
   if (!CODICE_FESTA || app.festaErrata) return 'senza';
@@ -143,6 +143,7 @@ function quale() {
   if (v.fase === 'lobby' || !p) return io.deve_bere ? 'shot' : 'lobby';
   if (v.fase === 'premio' && p.vincitore === v.io) return 'premio';
   if (['vincitore', 'premio', 'premio_scena'].includes(v.fase)) return 'finale';
+  if (v.fase === 'benvenuto' && p.cerchio?.includes(v.io)) return 'riserva';     // cuori e shot si spiegano sulla TV
   if (v.fase.startsWith('duello')) return [p.duello?.a, p.duello?.b].includes(v.io) ? 'duello' : io.deve_bere && !io.in_gioco ? 'shot' : 'tifo';
   const cerchio = v.fase === 'esito' ? p.esito?.cerchio_prima : v.fase === 'sfida_esito' ? p.sfida?.esito?.prima : p.cerchio;
   if (cerchio?.includes(v.io)) return p.gioco === 'fune' ? 'fune' : v.fase.startsWith('sfida') ? 'sfida' : 'gioco';

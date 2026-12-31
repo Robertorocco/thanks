@@ -84,9 +84,12 @@ insert into capodanno.config (id, codice, chiave_hash)
   on conflict (id) do nothing;
 insert into capodanno.tavolo (id) values (1) on conflict (id) do nothing;
 
+-- La spiegazione di cuori e shot e' gia' stata data stasera? "Nuova serata" la rimette in programma.
+alter table capodanno.config add column if not exists regole_dette boolean not null default false;
+
 -- Durate in ms. Rilanciando lo script si aggiungono solo le chiavi mancanti.
 update capodanno.config set durate = '{
-  "raduno": 13500, "secondo": 1000, "tolleranza": 700, "esito": 3500, "esito_morti": 5000,
+  "benvenuto": 13000, "raduno": 13500, "secondo": 1000, "tolleranza": 700, "esito": 3500, "esito_morti": 5000,
   "passi": 8000, "segnale_min": 2000, "segnale_max": 7000, "reazione": 8000, "attesa_altro": 1200, "indietro": 1500,
   "duello_esito": 5000, "vincitore": 6000, "premio": 20000, "scena": 6500, "scena_nessuno": 3000,
   "squadre": 15500, "fune_via": 4500, "fune_min": 10000, "fune_giro": 18000, "fune_max": 45000, "fune_esito": 7000,
@@ -581,6 +584,17 @@ begin
   return capodanno.fase(s, 'premio_scena', p_inizio, capodanno.dur(case when p_tipo = 'nessuno' then 'scena_nessuno' else 'scena' end));
 end $$;
 
+-- La prima fase vera di ogni gioco.
+create or replace function capodanno.comincia(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+begin
+  case s.partita ->> 'gioco'
+    when 'fune' then return capodanno.fase(s, 'squadre', p_inizio, capodanno.dur('squadre'));
+    when '007' then return capodanno.fase(s, 'raduno', p_inizio, capodanno.dur('raduno'));
+    else return capodanno.sfida_via(s, p_inizio);
+  end case;
+end $$;
+
 -- La fase in corso e' scaduta: passa alla successiva.
 create or replace function capodanno.passo(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
 language plpgsql volatile set search_path = '' as $$
@@ -588,6 +602,7 @@ declare v_id uuid; v_cuori int; v_pos numeric; v_segnale bigint; v_spari boolean
 begin
   v_spari := coalesce(s.partita #> '{_,spari}', '{}') <> '{}';
   case s.fase
+    when 'benvenuto' then return capodanno.comincia(s, p_inizio);
     when 'raduno', 'esito' then return capodanno.prossimo(s, p_inizio);
     when 'scelta' then return capodanno.risolvi(s, p_inizio);
     when 'duello_passi' then
@@ -675,7 +690,7 @@ create or replace function capodanno.fuori(s capodanno.tavolo, p_id uuid, p_ades
 language plpgsql volatile set search_path = '' as $$
 declare v text := p_id::text; v_altro text; v_lato text;
 begin
-  if s.fase in ('squadre', 'fune_via', 'fune', 'fune_esito') then
+  if s.fase in ('squadre', 'fune_via', 'fune', 'fune_esito') or (s.fase = 'benvenuto' and s.partita ->> 'gioco' = 'fune') then
     if s.partita -> 'cerchio' ? v then
       v_lato := case when s.partita #> '{squadre,a}' ? v then 'a' else 'b' end;
       s.partita := capodanno.togli(s.partita, array[v]);
@@ -686,7 +701,7 @@ begin
     end if;
     return s;
   end if;
-  if s.fase in ('raduno', 'scelta', 'esito', 'sfida_via', 'sfida', 'sfida_esito') then
+  if s.fase in ('benvenuto', 'raduno', 'scelta', 'esito', 'sfida_via', 'sfida', 'sfida_esito') then
     -- durante la scelta i vicini non devono cambiare: esce alla fine del turno
     if s.partita -> 'cerchio' ? v and not s.partita #> '{_,fuori}' ? v then
       s.partita := jsonb_set(s.partita, '{_,fuori}', (s.partita #> '{_,fuori}') || to_jsonb(v));
@@ -1101,7 +1116,7 @@ begin
         from capodanno.avatar a join capodanno.giocatore g on g.id = a.id where not a.cancellato), '[]'));
   end if;
   if p_azione is null or p_azione not in ('avvia', 'annulla', 'pausa', 'riprendi', 'salta', 'elimina', 'caccia', 'libera', 'nascondi',
-      'cancella', 'cuori', 'shot', 'bevuto', 'bevuto_tutti', 'blocca', 'impostazioni', 'nuova_serata') then
+      'cancella', 'cuori', 'shot', 'bevuto', 'bevuto_tutti', 'blocca', 'impostazioni', 'nuova_serata', 'rispiega') then
     return capodanno.errore('dati', 'Comando sconosciuto');
   end if;
 
@@ -1118,6 +1133,7 @@ begin
   elsif p_azione = 'nuova_serata' then
     s := capodanno.in_lobby(s, v_adesso);
     update capodanno.giocatore set dentro = false, token = null, token_usato = false, online = false, visto = 0, cuori = 3, shot = 0;
+    update capodanno.config set regole_dette = false where id = 1;
     s.bloccata := false; s.ver := s.ver + 1;
     s := capodanno.salva(s);
     return fatto;
@@ -1157,13 +1173,13 @@ begin
         s.partita := s.partita || jsonb_build_object('squadre', jsonb_build_object('a', to_jsonb(v_ids[1:v_meta]), 'b', to_jsonb(v_ids[v_meta + 1:])),
           'fune', '{"manche":0,"vinte":{"a":0,"b":0},"brano":null,"seme":null,"pos":0,"tiri":{},"vince":null}'::jsonb,
           '_', (s.partita -> '_') || '{"tiri":{},"somma":{},"mostrato":0}'::jsonb);
-        s := capodanno.fase(s, 'squadre', v_adesso, capodanno.dur('squadre'));
       elsif v_gioco <> '007' then
         s.partita := s.partita || jsonb_build_object('sfida', null, '_', (s.partita -> '_') || '{"vuote":0,"segreto":null}'::jsonb);
-        s := capodanno.sfida_via(s, v_adesso);
-      else
-        s := capodanno.fase(s, 'raduno', v_adesso, capodanno.dur('raduno'));
       end if;
+      -- al primo gioco della serata si spiegano cuori e shot
+      update capodanno.config set regole_dette = true where id = 1 and not regole_dette;
+      if found then s := capodanno.fase(s, 'benvenuto', v_adesso, capodanno.dur('benvenuto'));
+      else s := capodanno.comincia(s, v_adesso); end if;
 
     when 'pausa' then
       if s.fase = 'lobby' then return capodanno.errore('fase', 'Non c''è nessuna partita'); end if;
@@ -1191,7 +1207,7 @@ begin
       s := capodanno.passo(s, v_adesso);
 
     when 'elimina' then
-      if s.fase not in ('raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito') then
+      if s.fase not in ('benvenuto', 'raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito') then
         return capodanno.errore('fase', 'Adesso non si può eliminare nessuno');
       end if;
       if not s.partita -> 'cerchio' ? v_id::text then return capodanno.errore('bersaglio', 'Non è in gioco'); end if;
@@ -1228,6 +1244,8 @@ begin
     when 'blocca' then
       if v_bool is null then return capodanno.errore('dati', 'Valore non valido'); end if;
       s.bloccata := v_bool;
+    when 'rispiega' then
+      update capodanno.config set regole_dette = false where id = 1;
     when 'impostazioni' then
       v_perde := d ->> 'perde'; v_n := capodanno.in_intero(d ->> 'secondi_turno');
       if (d ? 'perde' and coalesce(v_perde, '') not in ('tutti', 'primo'))

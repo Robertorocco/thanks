@@ -44,6 +44,7 @@ export const PROVE = {
   lobby: n => base('lobby', 0, G(n)),
   bere: n => base('lobby', 0, G(n, i => (i % 3 === 1 || n < 3 ? { cuori: 0, deve_bere: true } : {}))),
   'bere-tutti': n => base('lobby', 0, G(n, i => (i ? { cuori: 0, deve_bere: true } : {}))),
+  'cuori e shot': n => base('benvenuto', 13000, G(n), P(G(n))),
   raduno: n => base('raduno', 13500, G(n), P(G(n))),
   scelta: n => base('scelta', 5000, G(n), P(G(n))),
   'scudi rotti': n => base('scelta', 5000, G(n), P(G(n), { scudi_rotti: true })),

@@ -1,5 +1,5 @@
 // Il tutorial di ogni gioco: tre vignette che si accendono una alla volta, poche parole. Sta dentro la prima fase del gioco,
-// se dura abbastanza (durate.raduno, squadre, sfida_via); l'host lo taglia con "Salta fase".
+// se dura abbastanza (durate.benvenuto, raduno, squadre, sfida_via); l'host lo taglia con "Salta fase".
 import { div } from './regia.js';
 import { icona } from '../telefono/icone.js';
 import { BANDIERE } from '../comune/sfide.js';
@@ -24,6 +24,11 @@ const nota = (x, s, i) => `<g class="t-nota" style="--i:${i}"><circle cx="${x}" 
 
 // [disegno, parole]; `fine` = chi esce e chi vince
 const TUTORIAL = {
+  cuori: { nome: 'Cuori e shot', fine: 'Si parte con tre cuori', passi: [
+    [ico('cuore', -98, 0, 100) + ico('cuore', 0, 0, 100) + ico('cuorevuoto', 98, 0, 100) + ico('cuore', 98, 0, 100, 't-perso'), 'Perdi un gioco: perdi un cuore'],
+    [[-98, 0, 98].map(x => ico('cuorevuoto', x, -70, 74)).join('') + ico('shot', 0, 52, 150, 't-pulsa'), 'Tre cuori persi: uno shot!'],
+    [ico('corona', 0, -88, 84, 't-pulsa') + ico('cuore', -82, 14, 100) + scritta('+1', -82, 122, 66, '#7dffbe') + ico('cuore', 82, 14, 100) + scritta('−1', 82, 122, 66, '#ff8f98') + scritta('o', 0, 34, 54, '#fff4dc'), 'Vinci: un cuore a te, o uno in meno a un altro'],
+  ] },
   '007': { nome: '007', fine: 'L’ultimo rimasto vince', passi: [
     [ico('proiettile', -40, 0, 170, 't-pulsa') + scritta('+1', 85, 30, 100), 'Ricarica per avere un colpo'],
     [ico('scudo', -20, 0, 210, 't-pulsa') + ico('bang', 105, -40, 90, 't-lampo'), 'Lo scudo ti ripara'],

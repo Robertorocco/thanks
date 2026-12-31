@@ -12,7 +12,7 @@ const QUI = path.dirname(fileURLToPath(import.meta.url));
 const RADICE = path.dirname(QUI);
 export const FESTA = 'TEST26';
 export const CHIAVE = 'host-di-prova';
-export const VELOCE = { raduno: 400, secondo: 160, tolleranza: 120, esito: 300, esito_morti: 400, passi: 800, segnale_min: 200, segnale_max: 700,
+export const VELOCE = { benvenuto: 300, raduno: 400, secondo: 160, tolleranza: 120, esito: 300, esito_morti: 400, passi: 800, segnale_min: 200, segnale_max: 700,
   reazione: 900, attesa_altro: 250, duello_esito: 300, vincitore: 300, premio: 1500, scena: 300, scena_nessuno: 200,
   squadre: 400, fune_via: 300, fune_min: 1500, fune_giro: 5000, fune_max: 10000, fune_esito: 400,
   sfida_via: 300, sfida_ancora: 150, sfida_da: 150, sfida_esito: 300, ritmo_esito: 400 };
@@ -28,7 +28,7 @@ export function fotoFinte(n) {
   return JSON.parse(execFileSync('python3', ['-I', path.join(QUI, 'foto.py'), String(n)], { maxBuffer: 1 << 28 }));
 }
 
-export async function avvia({ porta = 8787, veloce = false, durate = {}, ritardo = 0, perdite = 0, avatar = 0, pool = 15, zitto = true } = {}) {
+export async function avvia({ porta = 8787, veloce = false, durate = {}, regole = false, ritardo = 0, perdite = 0, avatar = 0, pool = 15, zitto = true } = {}) {
   // prima la porta: se e' gia' occupata non si tocca niente
   let gestisci = (q, r) => { r.writeHead(503).end(); };
   const server = http.createServer((q, r) => gestisci(q, r));
@@ -70,8 +70,8 @@ export async function avvia({ porta = 8787, veloce = false, durate = {}, ritardo
   const script = fs.readFileSync(path.join(RADICE, 'supabase/capodanno.sql'), 'utf8');
   await capo.query(script);
   await capo.query(script); // ripetibile
-  await sql(`update capodanno.config set codice = $1, chiave_hash = encode(sha256(convert_to($2, 'UTF8')), 'hex'), durate = durate || $3::jsonb`,
-    [FESTA, CHIAVE, { ...(veloce ? VELOCE : {}), ...durate }]);
+  await sql(`update capodanno.config set codice = $1, chiave_hash = encode(sha256(convert_to($2, 'UTF8')), 'hex'), durate = durate || $3::jsonb, regole_dette = $4`,
+    [FESTA, CHIAVE, { ...(veloce ? VELOCE : {}), ...durate }, !regole]);
 
   const anon = new pg.Pool({ ...base, user: 'authenticator', max: pool });
   anon.on('error', () => {});
