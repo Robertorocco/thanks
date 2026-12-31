@@ -71,6 +71,7 @@ export class Suoni {
   s_tamburo() { this._nota(110, .3, { vol: .7, f2: 48 }); this._soffio(.08, { vol: .25, f: 500 }); }
   s_piatto() { this._soffio(.32, { vol: .5, tipo: 'highpass', f: 5200 }); this._soffio(.05, { vol: .5, tipo: 'bandpass', f: 3200, q: 1 }); }
   s_passo() { this._nota(120, .12, { vol: .6, f2: 60 }); this._soffio(.07, { vol: .35, f: 900 }); [4200, 5400].forEach(f => this._nota(f, .22, { vol: .035, fra: .03 })); }
+  s_battito() { this._nota(740, .045, { vol: .06, a: .008 }); }   // riferimento appena udibile mentre si ripete il ritmo
   s_cuore() { this._nota(62, .16, { vol: .85, f2: 42 }); this._nota(56, .2, { vol: .6, f2: 38, fra: .2 }); }
   s_segnale() {
     [660, 880, 1320].forEach(f => this._nota(f, .75, { tipo: 'square', vol: .2, a: .001 }));

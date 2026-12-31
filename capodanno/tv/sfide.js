@@ -149,7 +149,7 @@ export function sfida(r, c, v) {
     c.alle(d.ascolta + (s.L + 1) * u, () => s.e.classList.add('memoria'), { sempre: true });
     [3, 2, 1].forEach((k, i) => c.alle(d.ripeti - (3 - i) * u * 2, tardi => { if (tardi) return; r.suoni.suona('tic', k === 1); cartello(c, String(k), 'giro basso', c.adesso(), u * 2 - 330); }));
     c.alle(d.ripeti - 60, () => { s.e.classList.add('voi'); cartello(c, 'ORA VOI!', 'giro basso voi', c.adesso(), s.L * u + 600); }, { sempre: true });
-    for (let k = 0; k <= s.L; k += 2) c.alle(d.ripeti + k * u, () => r.suoni.suona('passo'));
+    for (let k = 0; k <= s.L; k += 4) c.alle(d.ripeti + k * u, () => r.suoni.suona('battito'));
     c.ogniFrame(t => { const q = t < d.ripeti - u * 2 ? (t - d.ascolta) / u : (t - d.ripeti) / u; s.ago.style.transform = `translateX(${s.X(Math.max(-.4, Math.min(s.L + .4, q)))}px)`; });
     c.alle(fine + 500, () => r.suoni.suona('scudo'));
   }
