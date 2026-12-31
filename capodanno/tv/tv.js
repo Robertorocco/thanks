@@ -1,6 +1,7 @@
 import { avviaStato, oraServer, fotoDi, CODICE_FESTA } from '../comune/api.js';
 import { Regia } from './regia.js';
 import { Suoni } from './suoni.js';
+import { sorveglia } from '../comune/versione.js';
 import { scalaPalco, tastoMusica, schermoAcceso } from './palco.js';
 
 const $ = id => document.getElementById(id), palco = $('palco'), avvio = $('avvio'), muto = $('muto');
@@ -12,7 +13,7 @@ const segna = { get() { try { return sessionStorage.getItem('capodanno.tv'); } c
 if (!CODICE_FESTA) { $('accendi').style.display = 'none'; $('errore').textContent = 'Manca il codice della festa nel link'; }
 else {
   const regia = new Regia({ palco, codice: CODICE_FESTA, ora: oraServer, foto: fotoDi, suoni });
-  let acceso = false;
+  let acceso = false, segui = () => {};
   const accendi = async () => {
     acceso = true; segna.set(); avvio.classList.add('via'); setTimeout(() => { avvio.hidden = true; }, 600);
     tieniAcceso(); muto.classList.remove('su');
@@ -34,9 +35,14 @@ else {
     suStato: v => {
       if (!v.ok) { $('errore').textContent = v.messaggio || 'Codice festa non valido'; avvio.hidden = false; avvio.classList.remove('via'); return; }
       $('errore').textContent = ''; if (acceso || segna.get()) avvio.hidden = true;
-      regia.mostra(v);
+      segui(v); regia.mostra(v);
     },
     suRete: ok => regia.rete(ok),
   });
   window.__regia = regia;
+  // versione nuova: la TV non si ricarica da sola, perderebbe audio e schermo intero. Un tasto, solo in lobby
+  let fase = '', ricarica = null; const nuova = document.createElement('button'); nuova.id = 'nuova'; nuova.type = 'button'; nuova.textContent = 'Tocca per aggiornare'; nuova.hidden = true; palco.append(nuova);
+  const offri = () => { nuova.hidden = !(ricarica && fase === 'lobby'); };
+  nuova.addEventListener('pointerdown', e => e.stopPropagation()); nuova.addEventListener('click', () => ricarica?.());
+  segui = v => { fase = v.fase; offri(); }; sorveglia(r => { ricarica = r; offri(); });
 }
