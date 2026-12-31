@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MELODIE, brano, tamburo, MOLLA } from '../comune/melodie.js';
+import { MELODIE, brano, tamburo } from '../comune/melodie.js';
 
 test('dieci melodie, battute giuste, circa un minuto', () => {
   assert.equal(MELODIE.length, 10);
@@ -14,8 +14,13 @@ test('tamburo: uguale con lo stesso seme, diverso con un altro, mai troppo fitto
     const min = a.colpi.filter(c => c.t < 60000).length; assert.ok(min > 55 && min < 170, `${MELODIE[i].titolo}: ${min} colpi al minuto`);
     const buco = Math.max(...a.colpi.slice(1).map((c, k) => c.t - a.colpi[k].t)); assert.ok(buco < 6000, `buco ${buco}`);
     assert.ok(new Set(a.colpi.slice(10, 40).map((c, k) => c.t - a.colpi[k + 9].t)).size >= 3, 'troppo regolare');
-    const m1 = a.molla.filter(m => m.da < 60000); assert.ok(m1.length >= 2 && m1.length <= 5, `molla ${m1.length}`);
-    for (const m of a.molla) { assert.ok(m.da > 10000); for (const c of a.colpi) if (c.t > m.da - 80 && c.t < m.a) assert.ok(c.trappola && c.t >= m.da + MOLLA.attesa); }
-    assert.ok(a.colpi.every(c => !c.trappola || a.molla.some(m => c.t > m.da && c.t <= m.a + 400)));
+    // ogni colpo sta su una nota della melodia, o (poche volte) sui tempi del basso mentre una nota dura tutta la battuta
+    const B = brano(i); let fuori = 0;
+    for (const c of a.colpi) { const k = Math.floor((c.t + 1) / B.battuta), t = c.t - k * B.battuta, note = B.battute[k % B.battute.length]; if (!note.some(z => Math.abs(z.t * B.u - t) <= 1)) { assert.ok(note.length <= 1); fuori++; } }
+    assert.ok(fuori < a.colpi.length * .15, `${MELODIE[i].titolo}: ${fuori} colpi fuori dalla melodia`);
+    const m1 = a.colpi.filter(c => c.t < 60000), tieni = m1.filter(c => c.tipo === 'tieni'), oro = m1.filter(c => c.tipo === 'oro');
+    assert.ok(tieni.length >= 2 && tieni.length <= 7, `${MELODIE[i].titolo}: ${tieni.length} tenute`); assert.ok(oro.length >= 2 && oro.length <= 4, `${MELODIE[i].titolo}: ${oro.length} strappi`);
+    for (const c of tieni) { assert.ok(c.t > 7000 && c.fine - c.t >= 560 && c.fine - c.t <= 1800, `${MELODIE[i].titolo} tenuta ${c.fine - c.t}`); assert.ok(!a.colpi.some(q => q.t > c.t && q.t < c.fine + 250)); }
+    for (const c of oro) assert.ok(!a.colpi.some(q => q !== c && Math.abs(q.t - c.t) < 400));
   }
 });

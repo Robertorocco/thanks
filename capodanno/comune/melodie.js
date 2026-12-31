@@ -61,50 +61,61 @@ export function brano(i) {
     const su = m.giro[k % m.giro.length], r = RAD[acc[j]] + su, min = acc[j].endsWith('m');
     battute.push(b.map(x => ({ ...x, n: x.n + su }))); accordi.push([r, r + (min ? 15 : 16), r + 19]);
   });
-  const r = { i, titolo: m.titolo, u: m.u, metro: m.metro, battuta: m.u * m.metro, giro: m.u * m.metro * battute.length, battute, accordi };
+  // la melodia si suona tutta alla stessa altezza: un'ottava sopra se resta comoda, altrimenti com'e' scritta
+  const alta = Math.max(...battute.flat().map(x => x.n)) <= 81 ? 12 : 0;
+  const r = { i, alta, titolo: m.titolo, u: m.u, metro: m.metro, battuta: m.u * m.metro, giro: m.u * m.metro * battute.length, battute, accordi };
   pronti.set(i, r); return r;
 }
 
 // Numeri a caso ripetibili (mulberry32).
 export const dadi = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-export const MOLLA = { attesa: 600, dura: 1900 };   // dall'urlo: ms di grazia, durata minima
 const STRETTO = 265;                               // distanza minima fra due colpi, in ms
 
 // Lo spartito del tamburo per tutta la manche (piu' giri della stessa melodia, ogni volta con colpi diversi).
-// -> { colpi:[{t, trappola}], molla:[{da,a}] } in ms dall'inizio della manche
+// Ogni colpo cade su una nota della melodia: chi canticchia la canzone ci prende. Imprevedibile e' QUALI note batte.
+// -> { colpi:[{ t, tipo:'tocca'|'tieni'|'oro', fine? }] } in ms dall'inizio della manche.
+//    tieni = si tiene premuto da t a fine (la nota lunga della canzone); oro = "Oh issa!", lo strappo di tutta la squadra.
 export function tamburo(i, seme, fino = 124000) {
   const b = brano(i), r = dadi(seme | 0), n = Math.ceil(fino / b.battuta), tempo = b.metro === 12 && [6, 7].includes(b.i) ? 6 : 4;
-  const colpi = [], molla = []; let ultimo = '', prossima = 11000 + r() * 6000, finoA = -1;
+  const forte = t => (t === 0 ? 3 : t % tempo ? 0 : t === b.metro / 2 ? 2 : 1.5);
+  // 1) i momenti speciali
+  const speciali = []; let tieni = 8000 + r() * 3000, oro = 14000 + r() * 4000;
+  const libero = (da, a) => speciali.every(q => a < q.t - 560 || da > (q.fine || q.t) + 480);
+  for (let k = 2; k < n; k++) {
+    const da = k * b.battuta, note = b.battute[k % b.battute.length];
+    if (da >= oro && note[0]?.t === 0 && libero(da, da)) { speciali.push({ t: Math.round(da), tipo: 'oro' }); oro = da + 13000 + r() * 6000; }
+    if (da < tieni) continue;
+    // la nota che dura da sola; se la canzone non ne ha, si tiene per mezza battuta o per una intera
+    const lunghe = note.map(x => ({ da: da + x.t * b.u, dura: x.d * b.u - 110 })).filter(x => x.dura >= 720);
+    if (!lunghe.length && note[0]?.t === 0) { const m = b.battuta - 130; lunghe.push({ da, dura: m > 1700 ? b.battuta / 2 - 110 : m }); }
+    const x = lunghe.find(x => x.dura >= 640 && libero(x.da, x.da + Math.min(1800, x.dura)));
+    if (x) { speciali.push({ t: Math.round(x.da), tipo: 'tieni', fine: Math.round(x.da + Math.min(1800, x.dura)) }); tieni = da + 8000 + r() * 5000; }
+  }
+  // 2) i colpi normali: ogni due battute cambia il modo di accompagnare
+  const colpi = []; let stile = 'forti', prec = '';
   for (let k = 1; k < n; k++) {                    // la prima battuta e' solo musica: si prende il tempo
-    const da = k * b.battuta, note = b.battute[k % b.battute.length].map(x => x.t), forti = [], deboli = [];
-    for (let t = 0; t < b.metro; t += tempo) { forti.push(t); deboli.push(t + (tempo === 6 ? 4 : 2)); }
-    if (da >= prossima && da > finoA) { const quante = Math.ceil(MOLLA.dura / b.battuta); finoA = da + quante * b.battuta; molla.push({ da, a: finoA - 60 }); prossima = finoA + 9000 + r() * 9000; }
-    // quanto e' cattivo il tamburo: cresce nel primo minuto
-    const x = Math.min(1, da / 45000), pesi = { canto: 3, passo: 1.6 - x, zoppo: 1.5 + 2 * x, contro: .5 + 1.5 * x, raffica: .4 + 1.4 * x, vuoto: .7 };
-    let tipo = 'passo';
-    if (k >= 3) { const nomi = Object.keys(pesi).filter(p => p !== ultimo); let q = r() * nomi.reduce((s, p) => s + pesi[p], 0); tipo = nomi.find(p => (q -= pesi[p]) < 0) || nomi[0]; }
-    ultimo = tipo;
-    let v;
-    if (tipo === 'canto') v = note;
-    else if (tipo === 'passo') v = forti;
-    else if (tipo === 'contro') v = [0, ...deboli.filter(() => r() < .75)];
-    else if (tipo === 'raffica') { const meta = r() < .5 ? 0 : b.metro / 2; v = [0]; for (let t = meta; t < meta + b.metro / 2; t += 2) v.push(t); }
-    else if (tipo === 'vuoto') v = [forti[Math.floor(r() * forti.length)]];
-    else v = [...note.filter(() => r() > .4), ...deboli.filter(() => r() < .4)];
-    // mai una fila di colpi tutti uguali: se la battuta e' troppo piena ne cadono alcuni a caso
-    v = [...new Set(v)]; if (k >= 3) while (v.length > Math.max(1, Math.round(b.battuta / 470))) v.splice(Math.floor(r() * v.length), 1);
-    for (const t of v.sort((p, q) => p - q)) {
-      const ms = da + t * b.u, u = colpi.at(-1);
-      if (u && ms - u.t < STRETTO) continue;
-      colpi.push({ t: Math.round(ms), trappola: false });
+    const da = k * b.battuta, note = b.battute[k % b.battute.length], x = Math.min(1, da / 45000);
+    if (k >= 3 && k % 2) {
+      const pesi = { forti: 1.5 - x, tutte: 1 + 1.2 * x, canto: 1.6, dispari: .3 + 1.1 * x, risposta: .8 }, nomi = Object.keys(pesi).filter(p => p !== prec);
+      let q = r() * nomi.reduce((s, p) => s + pesi[p], 0); stile = nomi.find(p => (q -= pesi[p]) < 0) || nomi[0]; prec = stile;
+    }
+    let v = note.map(z => ({ t: z.t, peso: forte(z.t) + Math.min(8, z.d) * .12 + r() * 1.3 }));
+    if (stile === 'forti') v = v.filter(z => forte(z.t));
+    else if (stile === 'dispari') v = v.filter((z, j) => j % 2 === (k % 4 < 2 ? 1 : 0));
+    else if (stile === 'risposta' && k % 2 === 0) v = v.slice(-3);
+    else if (stile === 'canto') v = v.filter(() => r() > .25);
+    // nota lunghissima: il tamburo riempie il vuoto sui tempi del basso
+    if (note.length === 1 && b.battuta > 1100 && r() < .4) v.push(...[b.metro / 2, b.metro / 2 + tempo].filter(t => t < b.metro).map(t => ({ t, peso: 1 })));
+    if (!v.length) v = [{ t: note[0]?.t ?? 0, peso: 1 }];
+    // al massimo tanti colpi alla volta: cadono per primi quelli meno importanti della frase
+    const tanti = Math.max(1, Math.round(b.battuta / (620 - 200 * x))); v.sort((p, q) => q.peso - p.peso).splice(tanti);
+    for (const z of v.sort((p, q) => p.t - q.t)) {
+      const ms = Math.round(da + z.t * b.u), u = colpi.at(-1);
+      if (u && ms - u.t < STRETTO) { if (forte(z.t) > forte(u.p)) colpi.pop(); else continue; }
+      if (!speciali.every(q => ms < q.t - (q.tipo === 'oro' ? 540 : STRETTO) || ms > (q.fine || q.t) + (q.fine ? 330 : 440))) continue;
+      colpi.push({ t: ms, tipo: 'tocca', p: z.t });
     }
   }
-  // durante "Molla!" i colpi diventano trappole; subito dopo l'urlo silenzio, per dare il tempo di reagire
-  for (const m of molla) {
-    for (let j = colpi.length - 1; j >= 0; j--) { const c = colpi[j]; if (c.t >= m.da - 90 && c.t < m.da + MOLLA.attesa) colpi.splice(j, 1); else if (c.t >= m.da + MOLLA.attesa && c.t <= m.a) c.trappola = true; }
-    if (!colpi.some(c => c.trappola && c.t >= m.da && c.t <= m.a)) colpi.push({ t: Math.round(m.da + MOLLA.attesa + 300), trappola: true });
-  }
-  colpi.sort((p, q) => p.t - q.t);
-  return { colpi, molla };
+  return { colpi: [...colpi.map(({ t, tipo }) => ({ t, tipo })), ...speciali].sort((p, q) => p.t - q.t) };
 }

@@ -100,10 +100,10 @@ export class Suoni {
   s_moneta() { for (let i = 0; i < 9; i++) this._nota(2400 + (i % 2) * 500, .09, { vol: .1, fra: i * .14 }); }
 
   s_tonfo() { this._nota(190, .35, { vol: .8, f2: 45 }); this._soffio(.45, { vol: .55, f: 1500, f2: 180, a: .01 }); for (let i = 0; i < 5; i++) this._nota(180 + Math.random() * 260, .12, { vol: .2, f2: 520 + Math.random() * 300, fra: .15 + i * .08 }); }
-  s_molla() {   // due sillabe gridate: "mol-la!"
-    for (const [fra, dur, f, f2, form] of [[0, .2, 300, 330, [480, 900]], [.21, .55, 390, 300, [800, 1300, 2600]]]) for (const k of form) { const c = this.ctx, q = c.createBiquadFilter(); q.type = 'bandpass'; q.frequency.value = k; q.Q.value = 5; q.connect(this.fx); this._nota(f, dur, { tipo: 'sawtooth', vol: 1.1, f2, fra, a: .02, dest: q }); setTimeout(() => q.disconnect(), 1500); }
-    this._soffio(.12, { vol: .4, tipo: 'highpass', f: 1800 });
-  }
+  // coro che grida: "oh..." e "issa!"
+  _voce(sillabe) { for (const [fra, dur, f, f2, form] of sillabe) for (const k of form) for (const m of [1, .75]) { const c = this.ctx, q = c.createBiquadFilter(); q.type = 'bandpass'; q.frequency.value = k; q.Q.value = 5; q.connect(this.fx); this._nota(f * m, dur, { tipo: 'sawtooth', vol: .75, f2: f2 * m, fra, a: .02, dest: q }); setTimeout(() => q.disconnect(), 1600); } }
+  s_ohh() { this._voce([[0, .38, 230, 250, [450, 850]]]); }
+  s_issa() { this._voce([[0, .13, 330, 350, [320, 2300]], [.15, .42, 390, 260, [800, 1250]]]); this._soffio(.1, { vol: .3, tipo: 'highpass', f: 4500, fra: .1 }); this.s_tonfo(); }
   s_oh() { [196, 220, 262].forEach((f, i) => this._nota(f, .4, { tipo: 'sawtooth', vol: .09, taglio: 900, a: .06, f2: f * .8, fra: i * .02 })); }
 
   // --- tiro alla fune: melodia e tamburo inchiodati all'orologio del server (`inizio` = inizio della manche, anche futuro).
@@ -125,11 +125,12 @@ export class Suoni {
     const ritardo = Math.min(.25, c.outputLatency || c.baseLatency || 0), fine = t + 520, da = Math.max(F.fatto, t + ritardo * 1000 + 15);
     F.fatto = Math.max(F.fatto, fine); if (fine <= da) return;
     const fra = ms => Math.max(0, F.anc + ms / 1000 - ritardo - c.currentTime), hz = n => 440 * 2 ** ((n - 69) / 12), dentro = ms => ms >= da && ms < fine;
-    for (const k of F.colpi) if (dentro(k.t)) { const f = fra(k.t); this._nota(165, .3, { vol: .95, f2: 46, fra: f, a: .002, dest: F.gt }); this._nota(330, .07, { tipo: 'triangle', vol: .35, f2: 120, fra: f, a: .001, dest: F.gt }); this._soffio(.05, { vol: .4, tipo: 'bandpass', f: 1500, q: .8, fra: f, dest: F.gt }); }
+    for (const k of F.colpi) if (dentro(k.t)) { const f = fra(k.t); this._nota(165, .3, { vol: .95, f2: 46, fra: f, a: .002, dest: F.gt }); this._nota(330, .07, { tipo: 'triangle', vol: .35, f2: 120, fra: f, a: .001, dest: F.gt }); this._soffio(.05, { vol: .4, tipo: 'bandpass', f: 1500, q: .8, fra: f, dest: F.gt }); if (k.tipo === 'oro') { this._nota(90, .6, { vol: .8, f2: 34, fra: f, a: .002, dest: F.gt }); this._soffio(.9, { vol: .22, tipo: 'highpass', f: 4000, fra: f, dest: F.gt }); } }
+    for (const k of F.colpi) if (k.fine && k.t < fine && k.fine > da) for (let q = k.t + 90, j = 0; q < k.fine - 40; q += 72, j++) if (dentro(q)) this._nota(j % 2 ? 150 : 135, .09, { vol: .1 + .16 * (q - k.t) / (k.fine - k.t), f2: 70, fra: fra(q), a: .004, dest: F.gt });
     for (let k = Math.max(0, Math.floor(da / b.battuta)); k * b.battuta < fine; k++) {
       const B = k * b.battuta, m = k % b.battute.length, acc = b.accordi[m], mezzo = b.metro === 12 ? 6 : b.metro === 8 ? 4 : 8;
       for (const n of b.battute[m]) if (dentro(B + n.t * b.u)) {
-        const f = fra(B + n.t * b.u), h = hz(n.n + (n.n < 72 ? 12 : 0)), d = Math.min(1.6, Math.max(.35, n.d * b.u / 1000 * 1.25));
+        const f = fra(B + n.t * b.u), h = hz(n.n + b.alta), d = Math.min(1.6, Math.max(.35, n.d * b.u / 1000 * 1.25));
         this._nota(h, d, { tipo: 'triangle', vol: .5, fra: f, a: .003, dest: F.g }); this._nota(h * 2, d * .7, { vol: .2, fra: f, a: .002, dest: F.g }); this._nota(h * 4.02, .16, { vol: .1, fra: f, a: .001, dest: F.g });
       }
       for (let s = 0; s < b.metro; s += 2) { const ms = B + s * b.u; if (!dentro(ms)) continue; const f = fra(ms);
@@ -167,7 +168,7 @@ export class Suoni {
   }
 }
 
-const FUNE_VOL = .42;
+const FUNE_VOL = .38;
 
 // Tarantella originale in 6/8, la minore. Numeri MIDI, 0 = pausa.
 const _a = [69, 0, 72, 76, 0, 72, 74, 0, 71, 68, 0, 64, 69, 71, 72, 74, 72, 71, 69, 0, 64, 69, 0, 0];
