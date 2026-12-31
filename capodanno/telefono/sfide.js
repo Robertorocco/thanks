@@ -64,7 +64,9 @@ export function vistaSfida(ctx) {
       } else {
         dito = null; const motivo = e?.motivi?.[v.io], fuori = e?.fuori?.includes(v.io); comandi.className = 'comandi spenti'; comandi.firstChild?.classList.remove('giu');
         if (gioco === 'ritmo') {
-          const s = e?.scelte?.[v.io], primo = e?.migliore === v.io; mostra(s ? `${Math.round(s.v / 100)}%` : '…', primo ? (S().dati.finale ? 'Il migliore!' : 'Sei il migliore: aggiungi un colpo!') : `Il migliore: ${v.giocatori.find(g => g.id === e?.migliore)?.nick || '…'}`);
+          const s = e?.scelte?.[v.io], primo = e?.migliore === v.io, finale = S().dati.finale, perc = x => x != null ? `${Math.round(x / 100)}%` : '…', media = e?.medie?.[v.io], nome = v.giocatori.find(g => g.id === e?.migliore)?.nick || '…';
+          if (finale) mostra(perc(media ?? s?.v), primo ? 'La media migliore!' : `La tua media. Vince ${nome}`);
+          else mostra(perc(s?.v), primo ? 'Sei il migliore: aggiungi un colpo!' : `Il migliore: ${nome}`);
           o.posa(primo ? 'esulta' : 'fermo').aggiorna({ umore: primo ? 'felice' : 'normale' }); mandato = false; if (primo && !S().dati.finale) { tasti(); spento(false); vibra([60, 40, 120]); }
         } else { mostra(fuori ? 'Sei fuori!' : e?.fuori?.length ? 'Salvo!' : 'Tutti salvi!', fuori ? MOTIVI[motivo] || '' : ''); o.posa(fuori ? 'triste' : 'esulta').aggiorna({ umore: fuori ? 'triste' : 'felice' }); vibra(fuori ? [300] : [40, 40, 40]); }
       }

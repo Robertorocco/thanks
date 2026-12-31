@@ -186,11 +186,12 @@ export function sfidaEsito(r, c, v) {
   return {};
 }
 function ritmoEsito(r, c, v, e, d, m) {
-  const ordine = [...e.prima].sort((a, b) => (e.scelte?.[b]?.v ?? -1) - (e.scelte?.[a]?.v ?? -1));
-  ordine.forEach((id, i) => { const P = r.persone.get(id), s = e.scelte?.[id]; if (!P) return;
-    c.alle(400 + (ordine.length - 1 - i) * 110, tardi => { const q = m.get(id), t = c.metti(div(`percento ${id === e.migliore ? 'primo' : ''}`, s ? `${Math.round(s.v / 100)}%` : '…'), r.strati.hud); t.style.left = `${q.x}px`; t.style.top = `${q.y - q.h * 1.17}px`; if (!tardi && i < 9) r.suoni.suona('pop'); }, { sempre: true }); });
+  const voto = d.finale && e.medie ? id => e.medie[id] : id => e.scelte?.[id]?.v;      // alla fine conta la media di tutti i giri
+  const ordine = [...e.prima].sort((a, b) => (voto(b) ?? -1) - (voto(a) ?? -1) || (b === e.migliore) - (a === e.migliore));
+  ordine.forEach((id, i) => { const P = r.persone.get(id), s = voto(id); if (!P) return;
+    c.alle(400 + (ordine.length - 1 - i) * 110, tardi => { const q = m.get(id), t = c.metti(div(`percento ${id === e.migliore ? 'primo' : ''}`, s != null ? `${Math.round(s / 100)}%` : '…'), r.strati.hud); t.style.left = `${q.x}px`; t.style.top = `${q.y - q.h * 1.17}px`; if (!tardi && i < 9) r.suoni.suona('pop'); }, { sempre: true }); });
   const M = r.persone.get(e.migliore), nome = giocatore(v, e.migliore)?.nick; if (!M) return {};
-  c.alle(700 + ordine.length * 110, tardi => { M.posa('esulta'); M.mostra({ umore: 'felice', evidenzia: true }); const t = div('titolone basso'); t.append(div('', nome), Object.assign(document.createElement('small'), { textContent: d.finale ? 'ha suonato meglio di tutti!' : 'aggiunge un colpo…' })); c.metti(t, r.strati.hud); if (!tardi) { r.suoni.suona(d.finale ? 'vittoria' : 'ingresso'); if (d.finale) r.particelle.coriandoli(90); } }, { sempre: true });
+  c.alle(700 + ordine.length * 110, tardi => { M.posa('esulta'); M.mostra({ umore: 'felice', evidenzia: true }); const t = div('titolone basso'); t.append(div('', nome), Object.assign(document.createElement('small'), { textContent: d.finale ? 'ha la media migliore!' : 'aggiunge un colpo…' })); c.metti(t, r.strati.hud); if (!tardi) { r.suoni.suona(d.finale ? 'vittoria' : 'ingresso'); if (d.finale) r.particelle.coriandoli(90); } }, { sempre: true });
   c.allaFine(() => M.mostra({ evidenzia: false }));
   return {};
 }

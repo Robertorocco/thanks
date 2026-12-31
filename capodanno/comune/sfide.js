@@ -3,7 +3,7 @@ export const SFIDE = {
   bandiere: { nome: 'Babbo dice', regola: 'Alza la stessa bandierina. Occhio alle finte!', icona: 'bandiera' },
   frecce: { nome: 'Non guardare!', regola: 'Tocca la direzione che manca', icona: 'freccia' },
   mestolo: { nome: 'La mestolata', regola: 'Testa fuori il più possibile, poi giù. Il primo che scende esce', icona: 'mestolo' },
-  ritmo: { nome: 'A ritmo', regola: 'Ascolta, poi ripeti. Vince il finale migliore', icona: 'piatto' },
+  ritmo: { nome: 'A ritmo', regola: 'Ascolta, poi ripeti. Vince la media migliore', icona: 'piatto' },
 };
 // simbolo oltre al colore: si distinguono anche da lontano, o con un bicchiere in piu'. Disegni in un quadrato -20..20
 export const BANDIERE = [

@@ -121,7 +121,7 @@ async function arrivi(io) { let g = []; regia.mostra(base('lobby', 0, g)); for (
 async function bevuta(io) { let g = G(N, i => (i % 3 === 1 ? { cuori: 0, deve_bere: true } : {})); regia.mostra(base('lobby', 0, g)); for (const x of g.filter(x => x.deve_bere)) { await dormi(2200); if (io !== recita) return; g = g.map(y => (y.id === x.id ? { ...y, cuori: 3, shot: y.shot + 1, deve_bere: false } : y)); regia.mostra(base('lobby', 0, g)); } }
 // Una partita intera di una sfida, con giocatori finti e le stesse regole del server (in piccolo).
 const sfida = gioco => async io => {
-  const g = G(N), tiro = n => Math.floor(Math.random() * n), p = { ...F(g), gioco, squadre: undefined, fune: undefined }; let vivi = ids(g), ritmo = null;
+  const g = G(N), tiro = n => Math.floor(Math.random() * n), p = { ...F(g), gioco, squadre: undefined, fune: undefined }; let vivi = ids(g), ritmo = null; const punti = {};
   const va = async (fase, ms, s, extra = {}) => { if (io !== recita) throw 0; regia.mostra(base(fase, ms, g, { ...p, cerchio: vivi, sfida: s, ...extra })); await dormi(ms); if (io !== recita) throw 0; };
   for (let giro = +(q.get('giro') || 1); giro < 40; giro++) {
     const f = Math.max(.45, 1 - .07 * (giro - 1)), scelte = {}, S0 = { giro, dati: null, esito: null }; let dati = {}, x = {}, dura, su = [];
@@ -134,11 +134,11 @@ const sfida = gioco => async io => {
     if (io !== recita) return; const t0 = oraServer(), v = () => ({ ...base('sfida', dura, g, { ...p, cerchio: vivi, sfida: { ...S0, dati }, segreto: x, scelte: { ...scelte } }), fase_inizio: t0, fase_fine: t0 + dura });
     su.sort((a, b) => a[2] - b[2]); regia.mostra(v());
     for (let t; (t = oraServer() - t0) < dura;) { let c = false; while (su[0]?.[2] <= t) { const [id, val, ms] = su.shift(); scelte[id] = { v: val, t: ms }; c = true; } if (c) regia.mostra(v()); await dormi(150); if (io !== recita) return; }
-    const motivi = {}; let migliore = null; const ord = [...vivi].sort((a, b) => scelte[b]?.t - scelte[a]?.t);
-    if (gioco === 'ritmo') migliore = [...vivi].sort((a, b) => scelte[b].v - scelte[a].v)[0];
+    const motivi = {}; let migliore = null, medie = null; const ord = [...vivi].sort((a, b) => scelte[b]?.t - scelte[a]?.t);
+    if (gioco === 'ritmo') { for (const id of vivi) punti[id] = (punti[id] || 0) + giro * scelte[id].v; medie = Object.fromEntries(vivi.map(id => [id, Math.round(punti[id] / (giro * (giro + 1) / 2))])); migliore = [...vivi].sort((a, b) => dati.finale ? punti[b] - punti[a] : scelte[b].v - scelte[a].v)[0]; }
     else { for (const id of vivi) { const s = scelte[id]; if (!s) motivi[id] = 'niente'; else if (gioco === 'mestolo' ? s.v === 1 : s.v !== x.giusto) motivi[id] = gioco === 'mestolo' ? 'colpito' : 'sbaglio'; } if (gioco === 'mestolo') { const giu = ord.filter(id => scelte[id]?.v === 0); if (giu.length > 1) motivi[giu.at(-1)] = 'primo'; } if (!Object.keys(motivi).length) motivi[ord[0]] = 'lento'; if (Object.keys(motivi).length === vivi.length) for (const k in motivi) delete motivi[k]; }
     const prima = vivi, fuori = Object.keys(motivi); vivi = vivi.filter(id => !fuori.includes(id));
-    await va('sfida_esito', gioco === 'ritmo' ? 5500 : 4000, { ...S0, dati, esito: { fuori, motivi, segreto: x, scelte, prima, migliore } });
+    await va('sfida_esito', gioco === 'ritmo' ? 5500 : 4000, { ...S0, dati, esito: { fuori, motivi, segreto: x, scelte, prima, migliore, medie } });
     if (dati.finale || vivi.length === 1) { const id = migliore || vivi[0]; vivi = [id]; await va('vincitore', 6000, S0, { vincitore: id, perdenti: ids(g).filter(y => y !== id) }); return; }
   }
 };
