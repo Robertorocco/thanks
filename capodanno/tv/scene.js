@@ -2,6 +2,7 @@
 // Ogni scena dichiara tutto quello che serve (chi c'e', dove, con che indicatori): cosi' si puo' arrivare da qualunque altra fase, o a meta'.
 import { div, oggetto } from './regia.js';
 import * as D from './disposizioni.js';
+import { tutorial } from './tutorial.js';
 import { sfidaVia, sfida, sfidaEsito } from './sfide.js';
 import { squadre, funeVia, fune, funeEsito, SQUADRE } from './fune.js';
 
@@ -95,6 +96,7 @@ function raduno(r, c, v) {
   [3000, 3500, 4000].forEach((ms, i) => c.alle(ms, () => r.suoni.suona(i === 2 ? 'ricarica' : 'tamburo')));
   c.alle(3600, () => { for (const id of ids) { const p = r.persone.get(id), s = stato7(v, id); p?.mostra({ colpi: s.colpi ?? 0, kill: s.kill ?? 0 }); } }, { sempre: true });
   c.alle(4650, () => t.classList.add('via'), { sempre: true });
+  tutorial(r, c, '007', 4700, v.fase_fine - v.fase_inizio - 200);
   return {};
 }
 

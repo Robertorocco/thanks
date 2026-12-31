@@ -86,11 +86,11 @@ insert into capodanno.tavolo (id) values (1) on conflict (id) do nothing;
 
 -- Durate in ms. Rilanciando lo script si aggiungono solo le chiavi mancanti.
 update capodanno.config set durate = '{
-  "raduno": 5000, "secondo": 1000, "tolleranza": 700, "esito": 3500, "esito_morti": 5000,
+  "raduno": 13500, "secondo": 1000, "tolleranza": 700, "esito": 3500, "esito_morti": 5000,
   "passi": 8000, "segnale_min": 2000, "segnale_max": 7000, "reazione": 8000, "attesa_altro": 1200, "indietro": 1500,
   "duello_esito": 5000, "vincitore": 6000, "premio": 20000, "scena": 6500, "scena_nessuno": 3000,
-  "squadre": 7000, "fune_via": 4500, "fune_min": 15000, "fune_giro": 45000, "fune_max": 120000, "fune_esito": 7000,
-  "sfida_via": 6000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
+  "squadre": 15500, "fune_via": 4500, "fune_min": 15000, "fune_giro": 45000, "fune_max": 120000, "fune_esito": 7000,
+  "sfida_via": 13000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
   "offline": 8000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
 
 alter table capodanno.config enable row level security;

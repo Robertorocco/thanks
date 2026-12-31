@@ -1,4 +1,5 @@
 // Tiro alla fune sul cenone: squadre a caso, una fune sopra il pentolone di lenticchie, il tamburo che detta il tempo.
+import { tutorial } from './tutorial.js';
 import { div, oggetto } from './regia.js';
 import { nudo, inLinea, cartello } from './scene.js';
 import { pentola } from './fondali.js';
@@ -50,6 +51,7 @@ export function squadre(r, c, v) {
     if (!tardi) { r.suoni.suona('sparo'); r.scossa(); }
     for (const id of S[l]) { const P = r.persone.get(id); P?.mostra({ umore: 'felice' }); if (!tardi) P?.anima('esulta', 'fermo'); }
   }, { sempre: true });
+  tutorial(r, c, 'fune', 7000, v.fase_fine - v.fase_inizio - 200);
   return { aggiorna(v) { escono(r, v, ids); } };
 }
 function escono(r, v, ids) { const ora = v.partita?.cerchio || []; for (const id of ids) if (!ora.includes(id)) r.persone.get(id)?.esci(400, { dy: 60, scala: .4 }); }

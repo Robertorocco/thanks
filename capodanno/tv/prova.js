@@ -35,7 +35,7 @@ const F = (g, x = {}) => ({ n: 1, gioco: 'fune', turno: 0, scudi_rotti: false, c
   squadre: { a: ids(g).slice(0, Math.ceil(g.length / 2)), b: ids(g).slice(Math.ceil(g.length / 2)) }, fune: { manche: 2, vinte: { a: 1, b: 0 }, brano: +(q.get('brano') || 0), seme: +(q.get('seme') || 12345), pos: 0, tiri: {}, vince: null, ...x } });
 
 export const PROVE = {
-  squadre: n => base('squadre', 7000, G(n), F(G(n), { manche: 0, vinte: { a: 0, b: 0 }, brano: null, seme: null })),
+  squadre: n => base('squadre', 15500, G(n), F(G(n), { manche: 0, vinte: { a: 0, b: 0 }, brano: null, seme: null })),
   'fune via': n => base('fune_via', 4500, G(n), F(G(n), { manche: 1, vinte: { a: 0, b: 0 } })),
   fune: n => base('fune', 120000, G(n), F(G(n), { pos: +(q.get('pos') || 0) }), +(q.get('eta') || 0)),
   'fune esito': n => base('fune_esito', 7000, G(n), F(G(n), { pos: 1, vince: 'a', vinte: { a: 2, b: 0 } })),
@@ -44,7 +44,7 @@ export const PROVE = {
   lobby: n => base('lobby', 0, G(n)),
   bere: n => base('lobby', 0, G(n, i => (i % 3 === 1 || n < 3 ? { cuori: 0, deve_bere: true } : {}))),
   'bere-tutti': n => base('lobby', 0, G(n, i => (i ? { cuori: 0, deve_bere: true } : {}))),
-  raduno: n => base('raduno', 5000, G(n), P(G(n))),
+  raduno: n => base('raduno', 13500, G(n), P(G(n))),
   scelta: n => base('scelta', 5000, G(n), P(G(n))),
   'scudi rotti': n => base('scelta', 5000, G(n), P(G(n), { scudi_rotti: true })),
   esito: n => { const g = G(n), e = esitoDi(g); return base('esito', e.d, g, e.p); },
@@ -122,7 +122,7 @@ const sfida = gioco => async io => {
   for (let giro = +(q.get('giro') || 1); giro < 40; giro++) {
     const f = Math.max(.45, 1 - .07 * (giro - 1)), scelte = {}, S0 = { giro, dati: null, esito: null }; let dati = {}, x = {}, dura, su = [];
     if (gioco === 'ritmo') { ritmo ??= [[0, 0]]; while (ritmo.length < 2 + 2 * giro) ritmo.push([ritmo.at(-1)[0] + 1 + tiro(2), +(Math.random() < .4)]); }
-    await va('sfida_via', giro === 1 || giro === +q.get('giro') ? 6000 : 1500, S0);
+    await va('sfida_via', giro === 1 || giro === +q.get('giro') ? 13000 : 1500, S0);
     if (gioco === 'bandiere') { const k = Math.min(4, 2 + ((giro - 1) >> 1)), giusto = tiro(k); let t = 1600 + Math.random() * 900; const mosse = []; for (let i = giro === 1 ? 0 : tiro(Math.min(4, giro + 1)); i > 0; i--) { mosse.push({ t, f: (giusto + 1 + tiro(k - 1)) % k, piena: false }); t += 700 + Math.random() * 500; } mosse.push({ t, f: giusto, piena: true }); dati = { colori: k }; x = { giusto, at: t, mosse }; dura = t + 2600 * f; su = vivi.map(id => [id, Math.random() < .13 ? (giusto + 1) % k : giusto, t + 350 + Math.random() * 1500 * f]); }
     if (gioco === 'frecce') { const giusto = tiro(4), v = [0, 1, 2, 3].filter(d => d !== giusto); for (let i = Math.min(11, 2 * giro - 2); i > 0; i--) v.push((giusto + 1 + tiro(3)) % 4); dati = { da: 900, frecce: v.sort(() => Math.random() - .5) }; x = { giusto }; dura = 900 + 4500 * f; su = vivi.map(id => [id, Math.random() < .13 ? (giusto + 1) % 4 : giusto, 1700 + Math.random() * 3000 * f]); }
     if (gioco === 'mestolo') { const at = 4200 + Math.random() * 5500; x = { at }; dura = at + 700; su = vivi.flatMap(id => [[id, 1, 200 + Math.random() * 900], [id, 0, 2300 + Math.random() * 8000]]); }

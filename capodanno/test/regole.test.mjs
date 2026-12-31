@@ -215,7 +215,7 @@ test('host: avvia, poca gente, chi deve bere, forza, doppio tocco', async () => 
   v = await stato();
   assert.deepEqual([...v.partita.cerchio].sort(), [b.id, c.id].sort()); assert.equal(trova(v.giocatori, a.id).in_gioco, false);
   assert.deepEqual([cuori(v, b), trova(v.giocatori, b.id).shot], [3, 1]);
-  assert.equal(v.fase_fine - v.fase_inizio, 5000); assert.equal(v.partita.n >= 1, true);
+  assert.equal(v.fase_fine - v.fase_inizio, 13500); assert.equal(v.partita.n >= 1, true);
   const n = v.partita.n; si(await host('annulla')); si(await host('annulla')); v = await stato(); assert.equal(v.fase, 'lobby'); assert.equal(cuori(v, b), 3);
   si(await host('bevuto', { id: a.id })); no(await host('bevuto', { id: a.id }), 'cuori'); si(await host('cuori', { id: a.id, valore: 0 })); si(await host('bevuto_tutti')); si(await host('bevuto_tutti'));
   v = await stato(); assert.deepEqual([cuori(v, a), trova(v.giocatori, a.id).shot], [3, 2]);

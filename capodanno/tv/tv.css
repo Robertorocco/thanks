@@ -243,3 +243,35 @@ body{position:fixed;inset:0;margin:0;overflow:clip}
 .nota{position:absolute;width:92px;height:92px;margin:-46px;border-radius:50%;border:8px solid #0b0f26;opacity:.35;transition:opacity .12s,transform .12s}.nota.tamburo{background:#ef3e4a;box-shadow:inset 0 0 0 9px #fff4dc}.nota.piatto{background:#ffc83d;border-radius:50%/36%;height:70px;margin:-35px -46px;box-shadow:inset 0 0 0 7px #fff4dc88}
 .nota.ora{opacity:1;transform:scale(1.12)}.memoria .nota{opacity:0;transform:scale(.4)}
 .ago{position:absolute;left:-5px;top:-26px;width:10px;height:324px;border-radius:5px;background:#fff4dc;box-shadow:0 0 0 5px #0b0f26}
+
+/* ---- tutorial ---- */
+.tutorial{position:absolute;inset:0;background:rgba(11,15,38,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;font-family:var(--titolo);z-index:20;animation:compare .25s}
+.tutorial.subito,.tutorial.subito *{animation-duration:.01s}.tutorial.via{opacity:0;transition:opacity .28s}
+@keyframes compare{from{opacity:0}}
+.tutorial .nome{font-size:112px;line-height:1;color:#ffc83d;-webkit-text-stroke:20px #0b0f26;paint-order:stroke fill}
+.vignette{display:flex;gap:44px}
+.vignetta{position:relative;width:550px;height:610px;border-radius:44px;background:#38468f;border:10px solid #0b0f26;opacity:0;transform:translateY(60px) scale(.8);transition:opacity .2s,transform .35s cubic-bezier(.3,1.6,.5,1),filter .3s;display:flex;flex-direction:column;align-items:center;filter:brightness(.6)}
+.vignetta.su{opacity:1;transform:none}.vignetta.ora,.tutte .vignetta{filter:none}.vignetta.ora{background:#4b5bb5}
+.vignetta .disegno{width:500px;height:430px;margin-top:20px}.vignetta .disegno svg{width:100%;height:100%;overflow:visible;font-family:var(--titolo)}
+.vignetta .parole{flex:1;display:grid;place-items:center;padding:0 22px 12px;font-size:50px;line-height:1.05;text-align:center;text-wrap:balance;color:#fff4dc}
+.vignetta .num{position:absolute;left:-22px;top:-22px;width:88px;height:88px;border-radius:50%;background:#ffc83d;border:9px solid #0b0f26;display:grid;place-items:center;font-size:52px;color:#0b0f26;z-index:1}
+.tutorial .fine{font-size:62px;line-height:1.1;color:#7dffbe;opacity:0;transition:opacity .3s}.tutorial.tutte .fine{opacity:1}
+.disegno g{transform-box:fill-box;transform-origin:center}.disegno g[transform]{transform-box:view-box;transform-origin:0 0}
+.t-pulsa{animation:t-pulsa .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}@keyframes t-pulsa{from{transform:scale(.92)}to{transform:scale(1.08)}}
+.t-lampo{animation:t-lampo 1.1s infinite}@keyframes t-lampo{0%,45%{opacity:0;transform:scale(.3)}55%,80%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1)}}
+.t-voltati{animation:t-voltati 1.5s steps(1) infinite}@keyframes t-voltati{0%{transform:none}50%{transform:scaleX(-1)}}
+.t-tocca{animation:t-tocca .75s ease-in-out infinite}@keyframes t-tocca{0%,100%{transform:translate(14px,22px)}45%,55%{transform:none}}
+.t-tieni{animation:t-tieni 2s ease-in-out infinite}@keyframes t-tieni{0%,100%{transform:translate(18px,28px)}15%,85%{transform:none}}
+.t-molla{animation:t-molla 2s ease-in-out infinite}@keyframes t-molla{0%,30%{transform:none}45%,100%{transform:translate(20px,30px)}}
+.t-riempi{stroke-dasharray:0 100;animation:t-riempi 2s linear infinite}@keyframes t-riempi{0%,15%{stroke-dasharray:0 100}85%,100%{stroke-dasharray:100 0}}
+.t-premi{animation:t-premi .75s ease-in-out infinite}@keyframes t-premi{0%,30%,70%,100%{transform:none}50%{transform:scale(.9)}}
+.t-tira{animation:t-tira .8s ease-in-out infinite alternate}@keyframes t-tira{from{transform:rotate(-3deg)}to{transform:rotate(-16deg) translateX(-10px)}}
+.t-alza{animation:t-alza 1.9s cubic-bezier(.3,1.5,.5,1) infinite}@keyframes t-alza{0%{transform:translateY(130px) rotate(40deg);opacity:0}25%,90%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+.t-finta{animation:t-finta 1.5s ease-in-out infinite}@keyframes t-finta{0%,60%,100%{transform:translate(-20px,60px) rotate(-55deg)}30%{transform:rotate(-20deg)}}
+.t-su{animation:t-su 2s ease-in-out infinite}@keyframes t-su{0%,100%{transform:translateY(80px)}20%,82%{transform:translateY(-20px)}}
+.t-giu{animation:t-giu 2s ease-in-out infinite}@keyframes t-giu{0%,32%{transform:translateY(-20px)}46%,100%{transform:translateY(95px)}}
+.t-botta{animation:t-botta 1.5s infinite}@keyframes t-botta{0%,42%{transform:none}50%,100%{transform:translateY(34px) scale(1.12,.8)}}
+.t-cala{animation:t-cala 1.5s infinite}@keyframes t-cala{0%,25%{transform:translateY(-60px)}45%,70%{transform:translateY(14px)}100%{transform:translateY(-60px)}}
+.t-nota{animation:t-nota 2s infinite;animation-delay:calc(var(--i)*.35s)}@keyframes t-nota{0%,22%,100%{transform:none;filter:brightness(.55)}8%{transform:scale(1.35);filter:none}}
+.t-nuova{animation:t-nuova 1.4s cubic-bezier(.3,1.6,.5,1) infinite}@keyframes t-nuova{0%,25%{transform:scale(0)}50%,100%{transform:scale(1)}}
+.titolone:has(~.tutorial),.insegna-sq:has(~.tutorial){visibility:hidden}
