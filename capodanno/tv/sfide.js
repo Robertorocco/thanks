@@ -4,6 +4,7 @@ import { nudo, inLinea, cartello, giocatore } from './scene.js';
 import { tutorial } from './tutorial.js';
 import { SFIDE, BANDIERE, MOTIVI } from '../comune/sfide.js';
 import { quizDomanda, quizEsito } from './quiz.js';
+import { corsaGara } from './corsa.js';
 
 const K = '#0b0f26', T = `stroke="${K}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"`;
 const dentro = (cls, html) => { const d = div(cls); d.innerHTML = html; return d; };
@@ -118,6 +119,7 @@ export function sfidaVia(r, c, v) {
 // ================================================================== si gioca
 export function sfida(r, c, v) {
   if (gioco(v) === 'quiz') return quizDomanda(r, c, v);
+  if (gioco(v) === 'corsa') return corsaGara(r, c, v);
   const g = gioco(v), d = S(v).dati || {}, x = v.partita.segreto || {}, ids = v.partita.cerchio;
   if (g === 'mestolo') pentolone(r, c);
   const m = gente(r, c, v, ids), scelti = new Set(); restano(r, c, v);

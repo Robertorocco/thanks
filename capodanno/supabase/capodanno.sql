@@ -95,6 +95,7 @@ update capodanno.config set durate = '{
   "squadre": 15500, "fune_via": 4500, "fune_min": 10000, "fune_giro": 18000, "fune_max": 45000, "fune_esito": 7000,
   "sfida_via": 13000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
   "quiz_voto": 12000, "quiz_topic": 2200, "quiz_da": 3500, "quiz_tempo": 15000, "quiz_esito": 6000, "quiz_podio": 10000,
+  "corsa_via": 18000, "corsa_lunga": 560, "corsa_da": 4200, "corsa_max": 90000, "corsa_coda": 18000, "corsa_fine": 2600, "corsa_podio": 9000,
   "offline": 10000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
 
 -- Il quiz: le domande stanno solo qui, non nel sito (chi gioca non deve poterle leggere). usata = quante volte e' uscita.
@@ -492,7 +493,7 @@ begin
   s.partita := s.partita || jsonb_build_object('sfida', jsonb_build_object('giro', v_giro, 'dati', null, 'esito', null, 'ritmo', v_ritmo),
     '_', (s.partita -> '_') || jsonb_build_object('segreto', null));
   if s.partita ->> 'gioco' = 'quiz' and v_giro > 1 then return capodanno.sfida_parte(s, p_inizio); end if;
-  return capodanno.fase(s, 'sfida_via', p_inizio, capodanno.dur(case when v_giro = 1 then 'sfida_via' else 'sfida_ancora' end));
+  return capodanno.fase(s, 'sfida_via', p_inizio, capodanno.dur(case when s.partita ->> 'gioco' = 'corsa' then 'corsa_via' when v_giro = 1 then 'sfida_via' else 'sfida_ancora' end));
 end $$;
 
 create or replace function capodanno.sfida_parte(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
@@ -501,6 +502,12 @@ declare v_gioco text := s.partita ->> 'gioco'; v_giro int := (s.partita #>> '{sf
   d jsonb := '{}'; x jsonb := '{}'; g int; h int; k int; v_t numeric; v_max bigint; v_tempo numeric;
 begin
   if v_gioco = 'quiz' then return capodanno.quiz_domanda(s, p_inizio); end if;
+  if v_gioco = 'corsa' then
+    s.partita := jsonb_set(jsonb_set(s.partita, '{sfida,dati}', jsonb_build_object('seme', floor(random() * 1000000000)::int, 'lunga', capodanno.dur('corsa_lunga'), 'da', capodanno.dur('corsa_da'))),
+      '{_}', (s.partita -> '_') || '{"segreto":{},"gare":{},"mostrato":0}'::jsonb) || '{"corsa":{"gare":{},"tempi":{},"ordine":null}}'::jsonb;
+    s := capodanno.fase(s, 'sfida', p_inizio, capodanno.dur('corsa_da') + capodanno.dur('corsa_max'));
+    return s;
+  end if;
   v_tempo := greatest(0.45, 1 - 0.07 * (v_giro - 1));  -- ogni giro un po' meno tempo
   if v_gioco = 'bandiere' then
     k := least(4, 2 + (v_giro - 1) / 2); g := floor(random() * k)::int;
@@ -551,6 +558,7 @@ begin
   c := capodanno.lista(s.partita -> 'cerchio'); n := cardinality(c);
   if n < 2 then return capodanno.sfida_via(s, p_inizio); end if;
   if v_gioco = 'quiz' then return capodanno.quiz_esito(s, p_inizio); end if;
+  if v_gioco = 'corsa' then return capodanno.corsa_podio(s, p_inizio); end if;
   select not exists (select 1 from unnest(c) q where v_scelte ? q) into v_vuota;
   if v_gioco = 'ritmo' then
     -- media pesata: il giro 5 conta cinque volte il primo; un giro saltato vale zero
@@ -684,11 +692,29 @@ create or replace function capodanno.quiz_fine(s capodanno.tavolo, p_inizio bigi
 language plpgsql volatile set search_path = '' as $$
 declare v_id text;
 begin
-  select x into v_id from jsonb_array_elements_text(s.partita #> '{quiz,ordine}') with ordinality t(x, o)
+  select x into v_id from jsonb_array_elements_text(s.partita #> array[s.partita ->> 'gioco', 'ordine']) with ordinality t(x, o)
     where s.partita -> 'cerchio' ? x and not s.partita #> '{_,fuori}' ? x order by o limit 1;
   if v_id is null then return capodanno.in_lobby(s, p_inizio); end if;
   s.partita := capodanno.togli(s.partita, array(select q from unnest(capodanno.lista(s.partita -> 'cerchio')) q where q <> v_id));
   return capodanno.vince(s, v_id, p_inizio);
+end $$;
+
+-- ---------------------------------------------------------------- corsa dei cavalli: un giro solo, sfida_via -> sfida -> sfida_podio -> vincitore
+-- sfida.dati = {seme, lunga (metri), da: ms dal via della fase al VIA}; gli ostacoli nascono dal seme (comune/corsa.js).
+-- partita.corsa = {gare:{id:[t, x, v, saltoX, urtoX, segni]}, tempi:{id: ms}, ordine:[id]}; il cavallo lo fa correre il telefono, qui arrivano i risultati.
+-- All'arrivo del primo restano `corsa_coda` ms per gli altri; arrivati tutti quelli in linea si chiude.
+
+-- Ordine d'arrivo: prima chi ha tagliato il traguardo, poi chi e' andato piu' lontano.
+create or replace function capodanno.corsa_podio(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_ordine jsonb; v_lontano numeric;
+begin
+  select jsonb_agg(q.id order by q.tempo nulls last, q.x desc, random()), max(q.x) into v_ordine, v_lontano
+    from (select c as id, (s.partita #>> array['corsa', 'tempi', c])::bigint as tempo, coalesce((s.partita #>> array['_', 'gare', c, '1'])::numeric, 0) as x
+      from unnest(capodanno.lista(s.partita -> 'cerchio')) c) q;
+  if coalesce(v_lontano, 0) < 5 then return capodanno.in_lobby(s, p_inizio); end if;  -- non ha corso nessuno: annullata
+  s.partita := jsonb_set(s.partita, '{corsa}', (s.partita -> 'corsa') || jsonb_build_object('ordine', v_ordine, 'gare', s.partita #> '{_,gare}'));
+  return capodanno.fase(s, 'sfida_podio', p_inizio, capodanno.dur('corsa_podio'));
 end $$;
 
 -- Applica il premio e fa partire la scena.
@@ -1176,6 +1202,53 @@ begin
 exception when others then return capodanno.guasto('sfida', sqlerrm);
 end $$;
 
+-- Corsa: dove sta il cavallo secondo il telefono, p_gara = [t, x, v, saltoX, urtoX, segni, arrivo o null], t in ms dal VIA. Si puo' ripetere.
+create or replace function public.corri(p_token text default null, p_giro text default null, p_gara jsonb default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v text; v_adesso bigint; v_ora numeric; v_t numeric; v_x numeric; v_lunga numeric; v_arrivo numeric; v_gara jsonb; v_nuovo boolean := false; v_mancano int;
+begin
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  v := v_io::text;
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  if s.pausa or s.fase <> 'sfida' or s.partita ->> 'gioco' <> 'corsa' or p_giro is distinct from (s.partita ->> 'n') || '.' || (s.partita #>> '{sfida,dati,seme}') then
+    return capodanno.errore('fase', case when s.pausa then 'Il gioco è in pausa' else 'Troppo tardi!' end);
+  end if;
+  if not s.partita -> 'cerchio' ? v or s.partita #> '{_,fuori}' ? v then return capodanno.errore('fase', 'Non sei in gioco'); end if;
+  if jsonb_typeof(p_gara) is distinct from 'array' or jsonb_array_length(p_gara) <> 7
+     or exists (select 1 from jsonb_array_elements(p_gara) with ordinality e(x, o) where (jsonb_typeof(x) <> 'number' and not (o = 7 and jsonb_typeof(x) = 'null')) or length(x::text) > 24) then
+    return capodanno.errore('dati', 'Corsa non valida');
+  end if;
+  v_lunga := (s.partita #>> '{sfida,dati,lunga}')::numeric;
+  v_ora := v_adesso - s.fase_inizio - (s.partita #>> '{sfida,dati,da}')::numeric;
+  -- il telefono dice dove sta, ma nessun cavallo fa piu' di 21 metri al secondo
+  v_t := least(greatest((p_gara ->> 0)::numeric, v_ora - 6000), v_ora);
+  v_x := round(greatest(0, least((p_gara ->> 1)::numeric, v_lunga, 21 * greatest(0, v_t) / 1000 + 1)), 2);
+  if v_t >= coalesce((s.partita #>> array['_', 'gare', v, '0'])::numeric, -1e9) and v_x >= coalesce((s.partita #>> array['_', 'gare', v, '1'])::numeric, 0) then
+    v_gara := jsonb_build_array(round(v_t), v_x, round(greatest(0, least(21, (p_gara ->> 2)::numeric)), 2), round(greatest(-99, least(9999, (p_gara ->> 3)::numeric)), 2),
+      round(greatest(-99, least(9999, (p_gara ->> 4)::numeric)), 2), round(greatest(0, least(15, (p_gara ->> 5)::numeric)))::int);
+    s.partita := jsonb_set(s.partita, array['_', 'gare', v], v_gara);
+  end if;
+  if jsonb_typeof(p_gara -> 6) = 'number' and v_x >= v_lunga - 0.5 and not s.partita #> '{corsa,tempi}' ? v then
+    v_arrivo := round(least(v_ora, greatest((p_gara ->> 6)::numeric, v_ora - 6000, v_lunga / 21 * 1000)));
+    s.partita := jsonb_set(s.partita, array['corsa', 'tempi', v], to_jsonb(v_arrivo)); v_nuovo := true;
+    select count(*) into v_mancano from unnest(capodanno.lista(s.partita -> 'cerchio')) c(id) join capodanno.giocatore g on g.id = c.id::uuid
+      where g.online and not s.partita #> '{corsa,tempi}' ? c.id and not s.partita #> '{_,fuori}' ? c.id;
+    s.fase_fine := least(s.fase_fine, v_adesso + capodanno.dur(case when v_mancano = 0 then 'corsa_fine' else 'corsa_coda' end));
+    s.scadenza := s.fase_fine;
+  end if;
+  if v_nuovo or v_adesso - (s.partita #>> '{_,mostrato}')::bigint >= 300 then
+    s.partita := jsonb_set(jsonb_set(s.partita, '{corsa,gare}', s.partita #> '{_,gare}'), '{_,mostrato}', to_jsonb(v_adesso));
+    s := capodanno.salva(s);
+  else  -- si annota senza alzare `ver`
+    update capodanno.tavolo set partita = s.partita where id = 1;
+  end if;
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('corri', sqlerrm);
+end $$;
+
 create or replace function public.premio(p_token text default null, p_tipo text default null, p_bersaglio text default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare s capodanno.tavolo; v_io uuid; v_adesso bigint; v_b uuid := capodanno.in_uuid(p_bersaglio);
@@ -1279,7 +1352,7 @@ begin
     when 'avvia' then
       if s.fase <> 'lobby' then return capodanno.errore('fase', 'C''è già una partita in corso'); end if;
       v_gioco := coalesce(d ->> 'gioco', '007');
-      if v_gioco not in ('007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo', 'quiz') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
+      if v_gioco not in ('007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo', 'quiz', 'corsa') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
       if coalesce(d ->> 'forza', '') <> 'true' and exists (select 1 from capodanno.giocatore where dentro and online and cuori = 0) then
         return capodanno.errore('shot', 'Qualcuno deve ancora bere lo shot');
       end if;
@@ -1398,7 +1471,7 @@ do $$
 declare f text;
 begin
   foreach f in array array['stato(text,text,text)', 'crea_avatar(text,text,text,text,text,text,text,text)', 'lista_avatar(text)',
-    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)', 'tira(text,text,text,text,text)', 'sfida(text,text,text,text)',
+    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)', 'tira(text,text,text,text,text)', 'sfida(text,text,text,text)', 'corri(text,text,jsonb)',
     'premio(text,text,text)', 'bevuto(text)', 'host(text,text,jsonb)'] loop
     execute 'revoke all on function public.' || f || ' from public';
     execute 'grant execute on function public.' || f || ' to anon, authenticated';

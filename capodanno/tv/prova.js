@@ -5,6 +5,7 @@ import { Suoni } from './suoni.js';
 import { scalaPalco, tastoMusica } from './palco.js';
 import { MELODIE, tamburo } from '../comune/melodie.js';
 import { impacca } from '../comune/contapunti.js';
+import { Fantino } from '../comune/corsa.js';
 
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), pulito = q.has('pulito');
 const NOMI = ['Ciro', 'Nunzia', 'Gennaro', 'Assunta', 'Roberto', 'Titti', 'Pasquale', 'Mariarosaria', 'Enzo', 'Imma', 'Salvatore il Re', 'Lella', 'Antonio', 'Carmela', 'Peppe', 'Fortuna', 'Mimmo', 'Rosaria', 'Vincenzo', 'Giusy', 'Totò', 'Anna', 'Luca', 'Sofia'];
@@ -150,7 +151,21 @@ const sfida = gioco => async io => {
     if (dati.finale || vivi.length === 1) { const id = migliore || vivi[0]; vivi = [id]; await va('vincitore', 6000, S0, { vincitore: id, perdenti: ids(g).filter(y => y !== id) }); return; }
   }
 };
-const FILM = { 'babbo dice': sfida('bandiere'), 'non guardare': sfida('frecce'), mestolata: sfida('mestolo'), 'a ritmo': sfida('ritmo'), serata, tiro, arrivi, bevuta };
+// Una corsa finta: fantini automatici piu' o meno bravi, con gli stessi messaggi dei telefoni.
+async function corsa(io) {
+  const g = G(N), I = ids(g), d = { seme: +(q.get('seme') || Math.floor(Math.random() * 1e6)), lunga: 560, da: 4200 }, p = { ...F(g), gioco: 'corsa', squadre: undefined, fune: undefined, corsa: { gare: {}, tempi: {}, ordine: null } };
+  const va = async (fase, ms, s, x = {}) => { if (io !== recita) throw 0; regia.mostra(base(fase, ms, g, { ...p, sfida: s, ...x })); await dormi(ms); };
+  if (!q.has('eta')) await va('sfida_via', 18000, { giro: 1, dati: null, esito: null }); if (io !== recita) return;
+  const t0 = oraServer(), f = I.map((_, i) => ({ f: new Fantino({ ...d, t: -4.2 }), r: 5.3 - (i * 7 % 10) * .2, e: .05 + (i % 4) * .07, n: .2 + Math.random() * .3, k: {} })), fine = 95000; let ult = null;
+  for (let t; (t = oraServer() - t0) < fine;) {
+    if (io !== recita) return; const s = (t - d.da) / 1000;
+    f.forEach((b, i) => { for (let z = b.f.t; z <= s; z += 1 / 60) { b.f.avanza(z); if (z >= b.n) { b.f.galoppa(z); b.n = z + 1 / b.r; } const o = b.f.ostacoli[b.f.prossimo]; if (o) { b.k[b.f.prossimo] ??= .31 + (Math.random() - .5) * 4 * b.e; if ((o.x - b.f.x) / Math.max(1, b.f.v) < b.k[b.f.prossimo]) b.f.salta(z); } if (b.f.x > 200 + i * 17) b.f.daiCarota(z); }
+      const w = b.f; p.corsa.gare[I[i]] = [Math.round(w.t * 1000), Math.min(w.x, d.lunga), w.v, w.saltoX, w.colpoX, (w.corre ? 1 : 0) + (w.fermo > w.t && w.fermo > 0 ? 8 : 0)]; if (w.arrivo != null) p.corsa.tempi[I[i]] = Math.round(w.arrivo * 1000); });
+    regia.mostra({ ...base('sfida', fine, g, { ...structuredClone(p), sfida: { giro: 1, dati: d, esito: null } }), fase_inizio: t0 }); if (Object.keys(p.corsa.tempi).length === I.length) { ult ??= t; if (t > ult + 2600) break; } await dormi(380);
+  }
+  p.corsa.ordine = [...I].sort((a, b) => p.corsa.tempi[a] - p.corsa.tempi[b]); await va('sfida_podio', 9000, { giro: 1, dati: d, esito: null });
+}
+const FILM = { corsa, 'babbo dice': sfida('bandiere'), 'non guardare': sfida('frecce'), mestolata: sfida('mestolo'), 'a ritmo': sfida('ritmo'), serata, tiro, arrivi, bevuta };
 
 function vai() {
   const io = ++recita; if ($('quanti')) { $('quanti').textContent = N; $('scena').value = scena; $('melodia').value = scena === 'tiro' ? q.get('brano') || '' : ''; }

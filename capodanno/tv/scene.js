@@ -5,6 +5,7 @@ import * as D from './disposizioni.js';
 import { tutorial } from './tutorial.js';
 import { sfidaVia, sfida, sfidaEsito } from './sfide.js';
 import { quizVoto, quizPodio } from './quiz.js';
+import { corsaPodio } from './corsa.js';
 import { squadre, funeVia, fune, funeEsito, SQUADRE } from './fune.js';
 
 export const nudo = { umore: 'normale', cuori: null, contaShot: false, colpi: null, kill: null, scudo: false, evidenzia: false, nome: true, scelto: false, cappello: null };
@@ -407,4 +408,4 @@ function ciabatta(r, c, v, re, vit) {
 // La prima volta della serata: cuori e shot, poi comincia il gioco.
 function benvenuto(r, c, v) { r.persone.solo([], 300); tutorial(r, c, 'cuori', 300, v.fase_fine - v.fase_inizio - 150); return {}; }
 
-export const SCENE = { benvenuto, sfida_via: sfidaVia, sfida, sfida_esito: sfidaEsito, sfida_voto: quizVoto, sfida_podio: quizPodio, squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };
+export const SCENE = { benvenuto, sfida_via: sfidaVia, sfida, sfida_esito: sfidaEsito, sfida_voto: quizVoto, sfida_podio: (r, c, v) => (v.partita.gioco === 'corsa' ? corsaPodio : quizPodio)(r, c, v), squadre, fune_via: funeVia, fune, fune_esito: funeEsito, lobby, raduno, scelta, esito, duello_passi: duelloPassi, duello_attesa: duelloAttesa, duello_esito: duelloEsito, vincitore, premio, premio_scena: premioScena };

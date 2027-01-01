@@ -1,0 +1,6 @@
+/* cavallo e fantino: --cav = larghezza del cavallo */
+.cavallo{position:absolute;left:0;top:0;width:var(--cav);height:calc(var(--cav)*.714);margin-left:calc(var(--cav)*-.5);margin-top:calc(var(--cav)*-.69);will-change:transform;pointer-events:none}
+.cav-corpo{position:absolute;inset:0;transform-origin:42% 88%}
+.cav-finestra{position:absolute;inset:0;overflow:hidden}.cav-finestra img{display:block;height:100%;width:1000%;max-width:none;will-change:transform}
+.cav-fantino{position:absolute;left:46%;top:56%;--altezza:calc(var(--cav)*.68);transform:translate(-50%,-100%)}.cav-fantino .av-ombra{display:none}
+.cav-ombra{position:absolute;left:14%;right:10%;bottom:-1%;height:10%;border-radius:50%;background:#0b0f26;opacity:.32;transform:scale(var(--ombra,1))}

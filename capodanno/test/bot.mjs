@@ -33,7 +33,10 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
           }
         } else if (v.fase === 'sfida' && io?.vivo) {
           fatto = chiave; const d = p.sfida.dati, m = (valore) => chiama('sfida', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: valore, p_t: null });
-          if (p.gioco === 'quiz') { await pausa(d.da + Math.random() * 9000); await m(Math.floor(Math.random() * 5)); }
+          if (p.gioco === 'corsa') {
+            const passo = 10 + Math.random() * 5, t0 = Date.now() - (v.ora - v.fase_inizio) + d.da; let arrivo = null;
+            for (;;) { const t = Date.now() - t0, x = Math.min(d.lunga, Math.max(0, t) / 1000 * passo); if (x >= d.lunga) arrivo = Math.round(d.lunga / passo * 1000); const r = await chiama('corri', { p_token: token, p_giro: `${p.n}.${d.seme}`, p_gara: [t, x, t > 0 ? passo : 0, -99, -99, 0, arrivo] }); if (!r.ok || arrivo != null) break; await pausa(400); }
+          } else if (p.gioco === 'quiz') { await pausa(d.da + Math.random() * 9000); await m(Math.floor(Math.random() * 5)); }
           else if (p.gioco === 'mestolo') { await m(1); await pausa(2000 + Math.random() * 6000); await m(0); }
           else if (p.gioco === 'ritmo') { await pausa(v.fase_fine - v.ora); await m(Math.floor(3000 + Math.random() * 7000)); }
           else { await pausa(p.gioco === 'frecce' ? 1800 + Math.random() * 1500 : 3200 + Math.random() * 1500); await m(p.gioco === 'frecce' && Math.random() < .85 ? [0, 1, 2, 3].find((x) => !d.frecce.includes(x)) : Math.floor(Math.random() * (d.colori || 4))); }
