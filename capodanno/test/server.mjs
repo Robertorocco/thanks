@@ -17,7 +17,8 @@ export const VELOCE = { benvenuto: 300, raduno: 400, secondo: 160, tolleranza: 1
   squadre: 400, fune_via: 300, fune_min: 1500, fune_giro: 5000, fune_max: 10000, fune_esito: 400,
   sfida_via: 300, sfida_ancora: 150, sfida_da: 150, sfida_esito: 300, ritmo_esito: 400,
   quiz_voto: 1200, quiz_topic: 100, quiz_da: 150, quiz_tempo: 2000, quiz_esito: 300, quiz_podio: 400,
-  corsa_via: 300, corsa_lunga: 60, corsa_da: 200, corsa_max: 9000, corsa_coda: 1500, corsa_fine: 250, corsa_podio: 400 };
+  corsa_via: 300, corsa_lunga: 60, corsa_da: 200, corsa_max: 9000, corsa_coda: 1500, corsa_fine: 250, corsa_podio: 400,
+  disegno_tema: 900, disegno_tempo: 2500, disegno_coda: 300, disegno_voto: 1500, disegno_esito: 400, disegno_nulla: 200 };
 const NOMI = ['Ciro', 'Assunta', 'Gennaro', 'Carmela', 'Pasquale', 'Titina', 'Totò', 'Nunzia', 'Peppe 🔥', 'Concetta', 'Mimmo', 'Filumena', 'Lello',
   'Maria Addolorata', "O' Professore", 'Rosaria', 'Sasà', 'Immacolata', 'Tonino', 'Annarella', 'Vincenzo', 'Patrizia', '<b>Enzo</b>', 'Giusy'];
 

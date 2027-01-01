@@ -1,7 +1,17 @@
 // Giocatore automatico per provare TV e telefono da soli: entra, sceglie a caso, spara al duello, prende il premio, beve.
+import { deflateSync } from 'node:zlib';
 import { FESTA } from './server.mjs';
 import { tamburo } from '../comune/melodie.js';
 import { contapunti, impacca } from '../comune/contapunti.js';
+
+// un PNG 32x32 a macchie, fatto a mano
+const CRC = (b) => { let c = -1; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return (c ^ -1) >>> 0; };
+function scarabocchio() {
+  const pezzo = (t, d) => { const q = Buffer.concat([Buffer.from(t), d]), l = Buffer.alloc(4), c = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(CRC(q)); return Buffer.concat([l, q, c]); };
+  const h = Buffer.alloc(13); h.writeUInt32BE(32, 0); h.writeUInt32BE(32, 4); h[8] = 8; h[9] = 2; const col = [0, 1, 2].map(() => Math.random() * 255), r = 6 + Math.random() * 9, d = [];
+  for (let y = 0; y < 32; y++) { d.push(0); for (let x = 0; x < 32; x++) d.push(...(Math.hypot(x - 16, y - 16) < r ? col : [255, 255, 255])); }
+  return 'data:image/png;base64,' + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pezzo('IHDR', h), pezzo('IDAT', deflateSync(Buffer.from(d))), pezzo('IEND', Buffer.alloc(0))]).toString('base64');
+}
 
 const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
 export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = {}) {
@@ -33,7 +43,9 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
           }
         } else if (v.fase === 'sfida' && io?.vivo) {
           fatto = chiave; const d = p.sfida.dati, m = (valore) => chiama('sfida', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: valore, p_t: null });
-          if (p.gioco === 'corsa') {
+          if (p.gioco === 'disegno') {
+            await pausa(4000 + Math.random() * 15000); const q = (p_cosa, p_dato) => chiama('disegna', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_cosa, p_dato }); await q('disegno', scarabocchio()); await q('finito', null);
+          } else if (p.gioco === 'corsa') {
             const passo = 10 + Math.random() * 5, t0 = Date.now() - (v.ora - v.fase_inizio) + d.da; let arrivo = null;
             for (;;) { const t = Date.now() - t0, x = Math.min(d.lunga, Math.max(0, t) / 1000 * passo); if (x >= d.lunga) arrivo = Math.round(d.lunga / passo * 1000); const r = await chiama('corri', { p_token: token, p_giro: `${p.n}.${d.seme}`, p_gara: [t, x, t > 0 ? passo : 0, -99, -99, 0, arrivo] }); if (!r.ok || arrivo != null) break; await pausa(400); }
           } else if (p.gioco === 'quiz') { await pausa(d.da + Math.random() * 9000); await m(Math.floor(Math.random() * 5)); }
@@ -41,7 +53,10 @@ export async function bot(url, { id, segreto }, { festa = FESTA, ogni = 700 } = 
           else if (p.gioco === 'ritmo') { await pausa(v.fase_fine - v.ora); await m(Math.floor(3000 + Math.random() * 7000)); }
           else { await pausa(p.gioco === 'frecce' ? 1800 + Math.random() * 1500 : 3200 + Math.random() * 1500); await m(p.gioco === 'frecce' && Math.random() < .85 ? [0, 1, 2, 3].find((x) => !d.frecce.includes(x)) : Math.floor(Math.random() * (d.colori || 4))); }
         } else if (v.fase === 'sfida_voto') {
-          fatto = chiave; await pausa(500 + Math.random() * 5000); await chiama('sfida', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: Math.random() < .5 ? 0 : 1, p_t: null });
+          fatto = chiave; await pausa(500 + Math.random() * 5000); const altri = p.gioco === 'disegno' ? [...Array(p.disegno.quanti).keys()].filter((x) => x !== p.mio_numero) : [0, 1];
+          await chiama('sfida', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: altri[Math.floor(Math.random() * altri.length)], p_t: null });
+        } else if (v.fase === 'sfida_tema' && p.disegno.sceglie === id) {
+          fatto = chiave; await pausa(3000); await chiama('disegna', { p_token: token, p_giro: `${p.n}.${p.sfida.giro}`, p_cosa: 'tema', p_dato: '' });
         } else if (v.fase === 'scelta' && io?.vivo) {
           fatto = chiave; await pausa(300 + Math.random() * 2500);
           const spara = io.colpi > 0 && Math.random() < 0.55;

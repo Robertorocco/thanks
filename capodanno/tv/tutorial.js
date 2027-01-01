@@ -67,6 +67,12 @@ const TUTORIAL = {
     [scritta('+100', 0, -34, 100, '#7dffbe', 't-pulsa') + `<rect x="-130" y="26" width="260" height="38" rx="19" fill="#141a3c" ${T}/><rect x="-124" y="32" width="150" height="26" rx="13" fill="#ffc83d"/>`, 'Prima rispondi, più punti fai'],
     [scritta('−25', 0, -34, 100, '#ff8f98') + tasto(0, 60, 190, 74, '#4b5bb5', scritta('Passo', 0, 76, 44, '#fff4dc'), 't-premi'), 'Errore: −25. Se non sai, passa'],
   ] },
+  disegno: { nome: 'Il capolavoro', fine: 'Due disegni: vince chi prende più voti in tutto', passi: [
+    [faccia(0, 0, .8, 't-pulsa') + scritta('?', 92, -44, 110, '#ffc83d', 't-pulsa'), 'Uno a caso decide cosa si disegna'],
+    [tel(`<rect x="-54" y="-94" width="108" height="130" rx="6" fill="#fff"/><path class="t-pulsa" d="M-34,10 Q-20,-70 0,-30 T34,-60" fill="none" stroke="#e8262d" stroke-width="12" stroke-linecap="round"/><g ${T}><circle cx="-36" cy="66" r="13" fill="#ef3e4a"/><circle cx="0" cy="66" r="13" fill="#ffc83d"/><circle cx="36" cy="66" r="13" fill="#3ecf8e"/></g>`) + mano(24, 24, 't-tocca'), 'Disegnate tutti: 90 secondi'],
+    [[-84, 0, 84].map((x, i) => `<g class="${i === 1 ? 't-premi' : ''}"><rect x="${x - 38}" y="-60" width="76" height="76" rx="8" fill="#fff" ${T}/></g>` + scritta(String(i + 1), x, 6, 60, ['#4cc9f0', '#3ecf8e', '#ff8a3d'][i])).join('') + mano(6, 34, 't-tocca'), 'Votate il più bello, non il vostro'],
+    [`<rect x="-62" y="-104" width="124" height="124" rx="10" fill="#fff" ${T}/><path d="M-30,-10 L0,-70 L26,-20 M-20,-40 H30" fill="none" stroke="#7d7d7d" stroke-width="9" stroke-linecap="round"/><circle class="t-pulsa" cx="20" cy="-34" r="26" fill="#ef3e4a" ${T}/>` + scritta('AH AH!', 0, 96, 72, '#ff8f98', 't-pulsa'), 'Il meno votato viene deriso'],
+  ] },
   ritmo: { nome: 'A ritmo', fine: 'Vince la media migliore: gli ultimi giri valgono di più', passi: [
     [righe + [[-95, 0], [-32, 0], [32, 1], [95, 0]].map(([x, s], i) => nota(x, s, i)).join(''), 'Ascolta il ritmo'],
     [tel(tasto(0, -48, 100, 78, '#ffc020', ico('piatto', 0, -48, 60)) + tasto(0, 46, 100, 78, '#ef3e4a', ico('grancassa', 0, 46, 60), 't-premi')) + mano(20, 54, 't-tocca'), 'Ripetilo uguale'],

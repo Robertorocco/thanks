@@ -11,7 +11,7 @@ const fine = Date.now() + MINUTI * 60000;
 const T = VELOCE ? 0.16 : 1; // scala dei tempi umani
 const MARTELLO = !!opz.martello; // tutti interrogano senza pause
 const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
-const GIOCHI = opz.giochi ? opz.giochi.split(',') : ['007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo', 'quiz', 'corsa'], SFIDE = GIOCHI.slice(0).filter((g) => !['007', 'fune'].includes(g));
+const GIOCHI = opz.giochi ? opz.giochi.split(',') : ['007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo', 'quiz', 'corsa', 'disegno'], SFIDE = GIOCHI.slice(0).filter((g) => !['007', 'fune'].includes(g));
 const caso = (p) => Math.random() < p, uno = (l) => l[Math.floor(Math.random() * l.length)];
 
 const conta = { chiamate: 0, rete: 0, viste: 0, partite: 0, vinte: 0, annullate: 0, ricariche: 0, cadute: 0, host: {}, errori: {}, fasi: {} };
@@ -40,7 +40,7 @@ function controlla(v, chi) {
   conta.fasi[v.fase] = (conta.fasi[v.fase] || 0) + 1;
   // stessa ver = stessa vista per tutti, tranne io / mia_scelta / segnale_at
   const p = v.partita;
-  const comune = JSON.stringify({ ...v, ora: 0, io: 0, partita: p && { ...p, mia_scelta: 0, mio_tiro: 0, scelte: undefined, segreto: undefined, duello: p.duello && { ...p.duello, segnale_at: v.fase === 'duello_attesa' ? 0 : p.duello.segnale_at } } });
+  const comune = JSON.stringify({ ...v, ora: 0, io: 0, partita: p && { ...p, mia_scelta: 0, mio_tiro: 0, mio_numero: undefined, idee: undefined, scelte: undefined, segreto: undefined, duello: p.duello && { ...p.duello, segnale_at: v.fase === 'duello_attesa' ? 0 : p.duello.segnale_at } } });
   if (!perVer.has(v.ver)) perVer.set(v.ver, comune); else if (perVer.get(v.ver) !== comune) guaio('viste diverse con la stessa ver', [perVer.get(v.ver), comune]);
   if (perVer.size > 4000) for (const k of perVer.keys()) { perVer.delete(k); if (perVer.size < 3000) break; }
   for (const g of v.giocatori) { if (!(g.cuori >= 0 && g.cuori <= 3)) guaio('cuori fuori da 0..3', g); if (g.deve_bere !== (g.cuori === 0)) guaio('deve_bere incoerente', g); }
@@ -64,7 +64,8 @@ function controlla(v, chi) {
   if (chi !== null && v.fase === 'duello_attesa' && p.duello.segnale_at) guaio('segnale visto da un telefono');
   if (v.fase.startsWith('sfida')) {
     if (!SFIDE.includes(p.gioco) || !p.sfida || !(p.sfida.giro >= 1)) guaio('sfida senza dati', p); if (chi !== null && ('segreto' in p || 'scelte' in p)) guaio('segreto visto da un telefono');
-    if (['sfida_via', 'sfida_voto'].includes(v.fase) !== !p.sfida.dati || (v.fase === 'sfida_esito') !== !!p.sfida.esito) guaio('sfida fuori fase', [v.fase, p.sfida]); if (v.fase === 'sfida' && chi === null && !p.segreto) guaio('la TV non sa la risposta');
+    if ((['sfida_via', 'sfida_tema'].includes(v.fase) || (v.fase === 'sfida_voto' && p.gioco !== 'disegno')) !== !p.sfida.dati || (v.fase === 'sfida_esito') !== !!p.sfida.esito) guaio('sfida fuori fase', [v.fase, p.sfida]); if (v.fase === 'sfida' && chi === null && p.gioco !== 'disegno' && !p.segreto) guaio('la TV non sa la risposta');
+    if ('idee' in p && !(v.fase === 'sfida_tema' && chi === p.disegno.sceglie)) guaio('idee viste da chi non sceglie');
     if (v.fase === 'sfida_esito') { const e = p.sfida.esito; if (e.fuori.some((x) => c.includes(x)) || c.some((x) => !e.prima.includes(x)) || (e.fuori.length && e.fuori.length === e.prima.length)) guaio('esito della sfida sbagliato', [e, c]); }
     if (p.gioco === 'quiz') { const q = p.quiz; if (v.fase === 'sfida_voto' && (q.topics.length !== 2 || q.topics[0] === q.topics[1] || q.topics.some((x) => q.fatti.includes(x)))) guaio('voto del quiz sbagliato', q); if (p.sfida.giro > 6) guaio('quiz troppo lungo', p.sfida); if (v.fase === 'sfida' && (new Set(p.sfida.dati.risposte).size !== 4 || p.sfida.dati.topic !== q.topic)) guaio('domanda rotta', p.sfida); if (v.fase === 'sfida_esito' && Object.values(p.sfida.esito.delta).some((x) => x < -25 || x > 100 || (x < 0 && x !== -25))) guaio('punti del quiz sbagliati', p.sfida.esito); if (v.fase === 'sfida_podio' && q.ordine.some((x, i) => i && q.punti[x] > q.punti[q.ordine[i - 1]])) guaio('classifica sbagliata', q); conta.quiz ??= {}; conta.quiz[v.fase] = (conta.quiz[v.fase] || 0) + 1; }
     if (p.gioco === 'corsa' && v.fase === 'sfida') for (const [id, g] of Object.entries(p.corsa.gare)) if (g.length !== 6 || g[1] < 0 || g[1] > p.sfida.dati.lunga) guaio('gara rotta', [id, g]);
@@ -133,7 +134,13 @@ async function agisci(c) {
     }
     return;
   }
-  if (v.fase === 'sfida_voto' && caso(0.8)) { const giro = `${p.n}.voto.${p.sfida.giro}`; if (c.fatto === giro) return; c.fatto = giro; await pausa(Math.random() * 6000 * T); doppio('sfida', { p_token: c.token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: uno([0, 1]), p_t: 5 }); return; }
+  if (v.fase === 'sfida_voto' && caso(0.8)) { const giro = `${p.n}.voto.${p.sfida.giro}`; if (c.fatto === giro) return; c.fatto = giro; await pausa(Math.random() * 6000 * T); doppio('sfida', { p_token: c.token, p_giro: `${p.n}.${p.sfida.giro}`, p_valore: p.gioco === 'disegno' ? Math.floor(Math.random() * p.disegno.quanti) : uno([0, 1]), p_t: 5 }); return; }
+  if (v.fase === 'sfida_tema' && p.disegno.sceglie === c.chi && caso(0.8)) { const giro = `${p.n}.${p.sfida.giro}`; if (c.fatto === 'tema' + giro) return; c.fatto = 'tema' + giro; await pausa(Math.random() * 700); doppio('disegna', { p_token: c.token, p_giro: giro, p_cosa: 'tema', p_dato: uno(['', 'Un gatto 🐱', 'x'.repeat(300)]) }); return; }
+  if (v.fase === 'sfida' && p.gioco === 'disegno' && io?.vivo) {
+    const giro = `${p.n}.${p.sfida.giro}`; if (c.fatto === giro) return; c.fatto = giro; const q = (p_cosa, p_dato = null) => doppio('disegna', { p_token: c.token, p_giro: giro, p_cosa, p_dato });
+    for (let k = 0; k < 3; k++) { await pausa(Math.random() * 1200 * T); if (caso(0.9)) await q('disegno', 'data:image/png;base64,iVBORw0KGgo' + 'A'.repeat(4 * Math.floor(8000 + Math.random() * 8000)) + '='); }
+    if (caso(0.7)) await q('finito'); if (caso(0.1)) await q('riapri'); return;
+  }
   if (v.fase === 'sfida' && p.gioco === 'corsa' && io?.vivo) {
     const giro = `${p.n}.${p.sfida.dati.seme}`; if (c.fatto === giro) return; c.fatto = giro; const d = p.sfida.dati, passo = 9 + Math.random() * 7; let arrivo = null;
     while (Date.now() < fine && c.v?.fase === 'sfida' && c.v.partita.sfida.dati?.seme === d.seme) {

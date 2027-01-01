@@ -106,6 +106,8 @@ export class Suoni {
   _voce(sillabe) { for (const [fra, dur, f, f2, form] of sillabe) for (const k of form) for (const m of [1, .75]) { const c = this.ctx, q = c.createBiquadFilter(); q.type = 'bandpass'; q.frequency.value = k; q.Q.value = 5; q.connect(this.fx); this._nota(f * m, dur, { tipo: 'sawtooth', vol: .75, f2: f2 * m, fra, a: .02, dest: q }); setTimeout(() => q.disconnect(), 1600); } }
   // lo squillo che chiama i cavalli alla partenza
   s_tromba() { [[67, 0, 1], [72, 1, 1], [76, 2, 1], [79, 3, 2], [79, 5, 1], [79, 6, 2], [76, 8, 1], [76, 9, 1], [76, 10, 2], [72, 12, 1], [76, 13, 1], [72, 14, 2], [67, 16, 5]].forEach(([n, t, d]) => { const f = 440 * 2 ** ((n - 69) / 12); this._nota(f, d * .12 + .08, { tipo: 'sawtooth', vol: .2, a: .015, fra: t * .12, taglio: 2600 }); this._nota(f, d * .12 + .05, { tipo: 'square', vol: .06, a: .015, fra: t * .12, taglio: 1800 }); }); }
+  s_risata() { const v = []; for (let k = 0; k < 7; k++) v.push([k * .17, .13, 330 - k * 14, 250 - k * 10, [750, 1300]]); this._voce(v); for (let k = 0; k < 6; k++) this._voce([[.08 + k * .19, .12, 520 - k * 18, 400 - k * 12, [900, 1900]]]); }
+  s_splat() { this._soffio(.16, { vol: .7, f: 1800, f2: 200 }); this._nota(210, .14, { vol: .5, f2: 70 }); }
   s_ohh() { this._voce([[0, .38, 230, 250, [450, 850]]]); }
   s_issa() { this._voce([[0, .13, 330, 350, [320, 2300]], [.15, .42, 390, 260, [800, 1250]]]); this._soffio(.1, { vol: .3, tipo: 'highpass', f: 4500, fra: .1 }); this.s_tonfo(); }
   s_oh() { [196, 220, 262].forEach((f, i) => this._nota(f, .4, { tipo: 'sawtooth', vol: .09, taglio: 900, a: .06, f2: f * .8, fra: i * .02 })); }
@@ -156,13 +158,15 @@ export class Suoni {
   foga(si) { this._foga = si; }   // un tono sopra e piu' veloce, dalla prossima battuta
   _avviaMusica() {
     clearInterval(this._timer); this._timer = null;
-    const b = BRANI[this.brano]; if (!b || !this.ctx) return;
+    let b = BRANI[this.brano]; if (!b || !this.ctx) return;
     let passo = 0, quando = this.ctx.currentTime + .1, foga = false;
+    if (b.scaletta) { this._pezzo = ((this._pezzo ?? Math.floor(Math.random() * b.scaletta.length)) + 1) % b.scaletta.length; b = b.scaletta[this._pezzo]; }   // ogni volta un tema diverso, e si cambia dopo un minuto
     const giro = () => {
       const c = this.ctx;
+      if (b.volte && passo >= b.lungo * b.volte) { if (quando < c.currentTime + .1) this._avviaMusica(); return; }
       if (c.state !== 'running' || !this.musicaOn) { quando = c.currentTime + .1; return; }
       if (quando < c.currentTime) quando = c.currentTime + .05; // scheda in secondo piano: niente raffica di note arretrate
-      while (quando < c.currentTime + .45) {
+      while (quando < c.currentTime + .45 && !(b.volte && passo >= b.lungo * b.volte)) {
         const fra = quando - c.currentTime, i = passo % b.lungo; if (i % 8 === 0) foga = !!(b.foga && this._foga);
         for (const v of b.voci) { const q = v.note[i % v.note.length], n = q?.[0] ?? q; if (n) this._nota(440 * 2 ** ((n - (foga ? 67 : 69)) / 12), q[1] || v.dur, { tipo: v.tipo, vol: v.vol * (b.forza || 1), fra, dest: this.mus, taglio: v.taglio || 0 }); }
         if (b.piatto?.[i % b.piatto.length]) this._soffio(.05, { vol: .22, tipo: 'highpass', f: 6500, fra, dest: this.mus });
@@ -190,14 +194,31 @@ const _terza = { 71: 68, 75: 71, 76: 71, 78: 75, 80: 76, 81: 78, 83: 80 }, _zitt
 const _E = [40, 47, 64, 68, 71], _B = [35, 42, 63, 66, 69], _C = [37, 44, 61, 64, 68], _G = [44, 39, 60, 63, 66], _A = [45, 40, 61, 64, 69], _F = [42, 37, 61, 66, 69];
 const _g1a = [_E, _E, _E, _E, _E, _E, _E, _B, _E, _E, _E, _E, _B, _B, _E, _E], _g2a = [_C, _C, _G, _G, _C, _C, _A, _A, _F, _F, _B, _B, _E, _B, _B, _B];
 const _mezze = [..._g1a, ..._g1a, ..._g2a, ..._g1a];   // un accordo ogni mezza battuta
+// I tre temi della lobby si danno il cambio. Auld Lang Syne (tradizionale scozzese) a passo di samba, fa maggiore; Funiculi' funicula' (Denza, 1880) in 6/8, do maggiore.
+const _L = (testo, semi) => testo.trim().split(/[\s|]+/).flatMap(x => { const [n, d] = x.split('/'); return [+n ? [+n, d * semi * .95] : 0, ...Array(d - 1).fill(0)]; });
+const _syne = _L(`72/4 | 77/6 77/2 77/4 81/4 | 79/6 77/2 79/4 81/4 | 77/6 77/2 81/4 84/4 | 86/12 86/4 | 84/6 81/2 81/4 77/4 | 79/6 77/2 79/4 81/4 | 77/6 74/2 74/4 72/4 | 77/12 86/4 |
+  84/6 81/2 81/4 77/4 | 79/6 77/2 79/4 86/4 | 84/6 81/2 81/4 84/4 | 86/12 89/4 | 84/6 81/2 81/4 77/4 | 79/6 77/2 79/4 81/4 | 77/6 74/2 74/4 72/4 | 77/12`, .125);
+const _sA = ['F', 'C', 'F', 'B', 'F', 'C', 'D', 'F', 'F', 'C', 'F', 'B', 'F', 'C', 'D', 'F'], _sN = { F: [41, 48, 65, 69, 72], C: [36, 43, 64, 67, 70], B: [46, 41, 65, 70, 74], D: [38, 45, 65, 69, 74] };
+const _gira = (v, n) => [...v.slice(n), ...v.slice(0, n)], _samba = (a, k) => { const q = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; for (const i of [0, 3, 6, 10, 12]) q[i] = a[k]; return q; };
+const _funi = _L(`79/3 79/2 79/1 | 79/3 76/3 | 81/3 79/2 77/1 | 76/6 | 77/3 77/2 77/1 | 77/3 74/3 | 79/3 77/2 76/1 | 74/6 | 79/3 79/2 79/1 | 79/3 76/3 | 81/3 79/2 77/1 | 76/6 | 78/3 78/2 78/1 | 79/3 81/3 | 83/3 81/2 78/1 | 79/6 |
+  84/3 83/1 84/1 83/1 | 81/3 76/3 | 81/3 80/1 81/1 80/1 | 79/3 76/3 | 77/3 79/3 | 81/3 83/3 | 84/2 79/1 76/2 79/1 | 74/6 | 84/3 83/1 84/1 83/1 | 81/3 76/3 | 81/3 80/1 81/1 80/1 | 79/3 76/3 | 77/3 81/3 | 79/3 83/3 | 84/6 | 84/3 0/3`, .15);
+const _fA = 'C C F C G G G G C C F C D G D G A A F C F G C G A A F C F G C C'.split(' '), _fN = { C: [48, 43, 64, 67, 72], F: [41, 48, 65, 69, 72], G: [43, 50, 62, 67, 71], D: [50, 45, 66, 69, 72], A: [45, 52, 64, 69, 72] };
 const BRANI = {
+  syne: { passo: .125, lungo: 256, volte: 2, piatto: [1, 0, 1, 1], cassa: [1, 0, 0, 0, 1, 0, 0, 0], rullo: [0, 0, 0, .25, 0, 0, .25, 0, 0, 0, .25, 0, .25, 0, 0, 0], voci: [
+    { tipo: 'triangle', dur: .3, vol: .6, note: _gira(_syne, 4) }, { tipo: 'sine', dur: .25, vol: .2, note: _vol(_gira(_syne, 4), n => n + 12) },
+    { tipo: 'triangle', dur: .28, vol: .8, note: _sA.flatMap(x => { const [a, b] = _sN[x]; return [a, 0, 0, b, b, 0, 0, a, a, 0, 0, b, b, 0, 0, 0]; }) },
+    ...[2, 3, 4].map(k => ({ tipo: 'square', dur: .09, vol: .07, taglio: 1600, note: _sA.flatMap(x => _samba(_sN[x], k)) }))] },
+  funi: { passo: .15, lungo: 192, volte: 2, piatto: [1, 0, 1], cassa: [1, 0, 0, 0, 0, 0], rullo: [0, 0, 0, .3, 0, 0], voci: [
+    { tipo: 'triangle', dur: .3, vol: .6, note: _funi }, { tipo: 'square', dur: .2, vol: .07, taglio: 1800, note: _vol(_funi, n => n - 12) },
+    { tipo: 'triangle', dur: .3, vol: .8, note: _fA.flatMap(x => [_fN[x][0], 0, 0, _fN[x][1], 0, 0]) },
+    ...[2, 3, 4].map(k => ({ tipo: 'square', dur: .09, vol: .08, taglio: 1500, note: _fA.flatMap(x => [0, 0, _fN[x][k], 0, 0, _fN[x][k]]) }))] },
   galoppo: { passo: .1, lungo: 256, foga: true, forza: 1.7, piatto: [1, 0], cassa: [1, 0, 0, 0], rullo: [0, 0, .5, .2, 0, 0, .5, .2], voci: [
     { tipo: 'sawtooth', dur: .13, vol: .34, taglio: 3000, note: [..._g1, ..._g1, ..._g2, ..._g1] },
     { tipo: 'square', dur: .12, vol: .13, taglio: 2200, note: [..._zitto, ..._vol(_g1, n => _terza[n]), ..._vol(_g2, n => n - 12), ..._vol(_g1, n => _terza[n])] },
     { tipo: 'triangle', dur: .12, vol: .22, note: [..._zitto, ..._zitto, ..._zitto, ..._vol(_g1, n => n + 12)] },
     { tipo: 'sawtooth', dur: .12, vol: .5, taglio: 700, note: _mezze.flatMap((a, i) => { const n = a[i % 2]; return [n, 0, n, n]; }) },
     ...[2, 3, 4].map(k => ({ tipo: 'square', dur: .09, vol: .07, taglio: 1800, note: _mezze.flatMap(a => [0, 0, a[k], 0]) }))] },
-  lobby: { passo: .19, lungo: 96, piatto: [1, 0, 0, 1, 0, 1], voci: [
+  tarantella: { passo: .19, lungo: 96, volte: 3, piatto: [1, 0, 0, 1, 0, 1], voci: [
     { tipo: 'triangle', dur: .3, vol: .5, note: [..._a, ..._a, ..._b, ..._a] },
     { tipo: 'triangle', dur: .45, vol: .7, note: [45, 0, 0, 52, 0, 0, 40, 0, 0, 52, 0, 0, 45, 0, 0, 50, 0, 0, 45, 0, 0, 45, 0, 0] },
     { tipo: 'square', dur: .1, vol: .08, taglio: 1500, note: [0, 0, 60, 0, 0, 60, 0, 0, 59, 0, 0, 59, 0, 0, 60, 0, 0, 62, 0, 0, 60, 0, 0, 60] }] },
@@ -208,3 +229,4 @@ const BRANI = {
     { tipo: 'sine', dur: .8, vol: .8, note: [81, 86, 81, 86, 81, 0, 0, 0, 77, 0, 79, 0, 74, 0, 0, 0, 81, 86, 81, 86, 81, 0, 0, 0, 77, 0, 79, 0, 81, 0, 0, 0] },
     { tipo: 'triangle', dur: .3, vol: .6, note: [38, 0, 38, 38, 38, 0, 45, 0] }] },
 };
+BRANI.lobby = { scaletta: [BRANI.syne, BRANI.funi, BRANI.tarantella] };

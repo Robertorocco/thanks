@@ -5,6 +5,7 @@ import { tutorial } from './tutorial.js';
 import { SFIDE, BANDIERE, MOTIVI } from '../comune/sfide.js';
 import { quizDomanda, quizEsito } from './quiz.js';
 import { corsaGara } from './corsa.js';
+import { disegnoGara, disegnoEsito } from './disegno.js';
 
 const K = '#0b0f26', T = `stroke="${K}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"`;
 const dentro = (cls, html) => { const d = div(cls); d.innerHTML = html; return d; };
@@ -120,6 +121,7 @@ export function sfidaVia(r, c, v) {
 export function sfida(r, c, v) {
   if (gioco(v) === 'quiz') return quizDomanda(r, c, v);
   if (gioco(v) === 'corsa') return corsaGara(r, c, v);
+  if (gioco(v) === 'disegno') return disegnoGara(r, c, v);
   const g = gioco(v), d = S(v).dati || {}, x = v.partita.segreto || {}, ids = v.partita.cerchio;
   if (g === 'mestolo') pentolone(r, c);
   const m = gente(r, c, v, ids), scelti = new Set(); restano(r, c, v);
@@ -163,6 +165,7 @@ export function tempo(r, c, v, da) { const b = c.metti(div('barra sotto'), r.str
 // ================================================================== chi esce
 export function sfidaEsito(r, c, v) {
   if (gioco(v) === 'quiz') return quizEsito(r, c, v);
+  if (gioco(v) === 'disegno') return disegnoEsito(r, c, v);
   const g = gioco(v), e = S(v).esito || {}, d = S(v).dati || {}, x = e.segreto || {}, prima = e.prima || [], fuori = e.fuori || [];
   if (g === 'mestolo') pentolone(r, c);
   const m = gente(r, c, v, prima); restano(r, c, v);
