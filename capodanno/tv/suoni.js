@@ -104,6 +104,8 @@ export class Suoni {
   s_tonfo() { this._nota(190, .35, { vol: .8, f2: 45 }); this._soffio(.45, { vol: .55, f: 1500, f2: 180, a: .01 }); for (let i = 0; i < 5; i++) this._nota(180 + Math.random() * 260, .12, { vol: .2, f2: 520 + Math.random() * 300, fra: .15 + i * .08 }); }
   // coro che grida: "oh..." e "issa!"
   _voce(sillabe) { for (const [fra, dur, f, f2, form] of sillabe) for (const k of form) for (const m of [1, .75]) { const c = this.ctx, q = c.createBiquadFilter(); q.type = 'bandpass'; q.frequency.value = k; q.Q.value = 5; q.connect(this.fx); this._nota(f * m, dur, { tipo: 'sawtooth', vol: .75, f2: f2 * m, fra, a: .02, dest: q }); setTimeout(() => q.disconnect(), 1600); } }
+  // lo squillo che chiama i cavalli alla partenza
+  s_tromba() { [[67, 0, 1], [72, 1, 1], [76, 2, 1], [79, 3, 2], [79, 5, 1], [79, 6, 2], [76, 8, 1], [76, 9, 1], [76, 10, 2], [72, 12, 1], [76, 13, 1], [72, 14, 2], [67, 16, 5]].forEach(([n, t, d]) => { const f = 440 * 2 ** ((n - 69) / 12); this._nota(f, d * .12 + .08, { tipo: 'sawtooth', vol: .2, a: .015, fra: t * .12, taglio: 2600 }); this._nota(f, d * .12 + .05, { tipo: 'square', vol: .06, a: .015, fra: t * .12, taglio: 1800 }); }); }
   s_ohh() { this._voce([[0, .38, 230, 250, [450, 850]]]); }
   s_issa() { this._voce([[0, .13, 330, 350, [320, 2300]], [.15, .42, 390, 260, [800, 1250]]]); this._soffio(.1, { vol: .3, tipo: 'highpass', f: 4500, fra: .1 }); this.s_tonfo(); }
   s_oh() { [196, 220, 262].forEach((f, i) => this._nota(f, .4, { tipo: 'sawtooth', vol: .09, taglio: 900, a: .06, f2: f * .8, fra: i * .02 })); }
@@ -151,19 +153,22 @@ export class Suoni {
     if (this._fune?.g) this._fune.g.gain.setTargetAtTime(this.musicaOn ? FUNE_VOL : 0, this.ctx.currentTime, .15);   // il tamburo resta: serve per giocare
     return this.musicaOn;
   }
+  foga(si) { this._foga = si; }   // un tono sopra e piu' veloce, dalla prossima battuta
   _avviaMusica() {
     clearInterval(this._timer); this._timer = null;
     const b = BRANI[this.brano]; if (!b || !this.ctx) return;
-    let passo = 0, quando = this.ctx.currentTime + .1;
+    let passo = 0, quando = this.ctx.currentTime + .1, foga = false;
     const giro = () => {
       const c = this.ctx;
       if (c.state !== 'running' || !this.musicaOn) { quando = c.currentTime + .1; return; }
       if (quando < c.currentTime) quando = c.currentTime + .05; // scheda in secondo piano: niente raffica di note arretrate
       while (quando < c.currentTime + .45) {
-        const fra = quando - c.currentTime, i = passo % b.lungo;
-        for (const v of b.voci) { const n = v.note[i % v.note.length]; if (n) this._nota(440 * 2 ** ((n - 69) / 12), v.dur, { tipo: v.tipo, vol: v.vol, fra, dest: this.mus, taglio: v.taglio || 0 }); }
+        const fra = quando - c.currentTime, i = passo % b.lungo; if (i % 8 === 0) foga = !!(b.foga && this._foga);
+        for (const v of b.voci) { const q = v.note[i % v.note.length], n = q?.[0] ?? q; if (n) this._nota(440 * 2 ** ((n - (foga ? 67 : 69)) / 12), q[1] || v.dur, { tipo: v.tipo, vol: v.vol * (b.forza || 1), fra, dest: this.mus, taglio: v.taglio || 0 }); }
         if (b.piatto?.[i % b.piatto.length]) this._soffio(.05, { vol: .22, tipo: 'highpass', f: 6500, fra, dest: this.mus });
-        passo++; quando += b.passo;
+        if (b.cassa?.[i % b.cassa.length]) this._nota(150, .16, { vol: 1, f2: 46, a: .002, fra, dest: this.mus });
+        const r = b.rullo?.[i % b.rullo.length]; if (r) this._soffio(.09, { vol: r, tipo: 'bandpass', f: 2100, q: .7, fra, dest: this.mus });
+        passo++; quando += b.passo * (foga ? .88 : 1);
       }
     };
     giro(); this._timer = setInterval(giro, 180);
@@ -175,7 +180,23 @@ const FUNE_VOL = .38;
 // Tarantella originale in 6/8, la minore. Numeri MIDI, 0 = pausa.
 const _a = [69, 0, 72, 76, 0, 72, 74, 0, 71, 68, 0, 64, 69, 71, 72, 74, 72, 71, 69, 0, 64, 69, 0, 0];
 const _b = [77, 0, 76, 74, 0, 72, 76, 0, 74, 72, 0, 71, 72, 71, 69, 71, 69, 68, 69, 0, 76, 69, 0, 0];
+// Il galoppo del Guglielmo Tell (Rossini, 1829), con una parte centrale nuova in do diesis minore. Otto sedicesimi a battuta, mi maggiore.
+const _g1 = [71, 0, 71, 71, 71, 0, 71, 71, 76, 0, 78, 0, 80, 0, 71, 71, 71, 0, 71, 71, 71, 0, 71, 71, 76, 0, 80, 80, 78, 0, 75, 0,
+  71, 0, 71, 71, 71, 0, 71, 71, 76, 0, 78, 0, 80, 0, 76, 80, [83, .55], 0, 0, 0, 0, 81, 80, 78, 76, 0, 80, 0, 76, 0, 71, 71];
+const _g2 = [76, 0, 76, 76, 76, 0, 75, 76, 78, 0, 76, 0, 75, 0, 72, 75, 73, 0, 73, 73, 76, 0, 76, 76, 81, 0, 80, 0, 76, 0, 73, 76,
+  81, 0, 81, 81, 81, 0, 80, 81, 83, 0, 81, 0, 78, 0, 75, 78, 80, 0, 80, 80, 78, 0, 78, 78, [83, .6], 0, 0, 0, 0, 0, 71, 71];
+const _terza = { 71: 68, 75: 71, 76: 71, 78: 75, 80: 76, 81: 78, 83: 80 }, _zitto = Array(64).fill(0), _vol = (v, f) => v.map(n => (Array.isArray(n) ? [f(n[0]), n[1]] : n && f(n)));
+// accordi: basso, quinta, e le tre note di sopra
+const _E = [40, 47, 64, 68, 71], _B = [35, 42, 63, 66, 69], _C = [37, 44, 61, 64, 68], _G = [44, 39, 60, 63, 66], _A = [45, 40, 61, 64, 69], _F = [42, 37, 61, 66, 69];
+const _g1a = [_E, _E, _E, _E, _E, _E, _E, _B, _E, _E, _E, _E, _B, _B, _E, _E], _g2a = [_C, _C, _G, _G, _C, _C, _A, _A, _F, _F, _B, _B, _E, _B, _B, _B];
+const _mezze = [..._g1a, ..._g1a, ..._g2a, ..._g1a];   // un accordo ogni mezza battuta
 const BRANI = {
+  galoppo: { passo: .1, lungo: 256, foga: true, forza: 1.7, piatto: [1, 0], cassa: [1, 0, 0, 0], rullo: [0, 0, .5, .2, 0, 0, .5, .2], voci: [
+    { tipo: 'sawtooth', dur: .13, vol: .34, taglio: 3000, note: [..._g1, ..._g1, ..._g2, ..._g1] },
+    { tipo: 'square', dur: .12, vol: .13, taglio: 2200, note: [..._zitto, ..._vol(_g1, n => _terza[n]), ..._vol(_g2, n => n - 12), ..._vol(_g1, n => _terza[n])] },
+    { tipo: 'triangle', dur: .12, vol: .22, note: [..._zitto, ..._zitto, ..._zitto, ..._vol(_g1, n => n + 12)] },
+    { tipo: 'sawtooth', dur: .12, vol: .5, taglio: 700, note: _mezze.flatMap((a, i) => { const n = a[i % 2]; return [n, 0, n, n]; }) },
+    ...[2, 3, 4].map(k => ({ tipo: 'square', dur: .09, vol: .07, taglio: 1800, note: _mezze.flatMap(a => [0, 0, a[k], 0]) }))] },
   lobby: { passo: .19, lungo: 96, piatto: [1, 0, 0, 1, 0, 1], voci: [
     { tipo: 'triangle', dur: .3, vol: .5, note: [..._a, ..._a, ..._b, ..._a] },
     { tipo: 'triangle', dur: .45, vol: .7, note: [45, 0, 0, 52, 0, 0, 40, 0, 0, 52, 0, 0, 45, 0, 0, 50, 0, 0, 45, 0, 0, 45, 0, 0] },
