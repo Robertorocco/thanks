@@ -65,13 +65,14 @@ export function quizEsito(r, c, v) {
 }
 
 // ================================================================== la classifica, dall'ultimo al primo
-export function quizPodio(r, c, v) {
-  const ordine = Q(v).ordine || [], punti = Q(v).punti || {}, n = ordine.length, col = Math.ceil(n / 5); gente(r, c, v, v.partita.cerchio);
+export function quizPodio(r, c, v) { gente(r, c, v, v.partita.cerchio); return podio(r, c, v, Q(v).ordine || [], id => `${Q(v).punti?.[id] ?? 0}`); }
+export function podio(r, c, v, ordine, valore) {
+  const n = ordine.length, col = Math.ceil(n / 5);
   const e = c.metti(div('quiz-podio'), r.strati.hud); if (col === 1) e.style.left = e.style.right = '510px'; e.style.gridTemplateColumns = `repeat(${col},minmax(0,1fr))`;
   e.style.gridTemplateRows = `repeat(${Math.min(5, n)},78px)`; cartello(c, 'CLASSIFICA', 'giro quiz-titolo', 0); c.alle(0, () => r.suoni.suona('transizione'));
   const passo = Math.min(520, 4200 / Math.max(1, n - 1));
   ordine.forEach((id, i) => {
-    const q = div(`quiz-posto ${i ? '' : 'primo'}`); q.append(div('num', `${i + 1}`), div('nome', giocatore(v, id)?.nick || ''), div('tot', `${punti[id] ?? 0}`)); e.append(q);
+    const q = div(`quiz-posto ${i ? '' : 'primo'}`); q.append(div('num', `${i + 1}`), div('nome', giocatore(v, id)?.nick || ''), div('tot', valore(id))); e.append(q);
     c.alle(600 + (n - 1 - i) * passo + (i ? 0 : 900), tardi => {
       q.classList.add('su'); if (!tardi) r.suoni.suona(i ? 'pop' : 'vittoria');
       if (!i) { const P = r.persone.get(id); P?.posa('esulta'); P?.mostra({ umore: 'felice', evidenzia: true }); if (!tardi) r.particelle.coriandoli(90); }

@@ -179,6 +179,13 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 - Punti: giusta = 100 - t, con t da 0 a 100 lungo i 15 s; sbagliata -25; passo o niente 0. Parita' finale: piu' risposte giuste, poi il caso. Perdono un cuore tutti tranne il primo.
 - Domande in `capodanno.quiz` (25 topic x 12), SOLO nel database: mai nel repo, chi gioca non deve poterle leggere. Escono prima quelle uscite meno (`usata`). Le prove usano domande finte (`test/server.mjs`).
 
+## Al galoppo! (gioco `corsa`)
+- Un giro solo: `sfida_via` 18000 (tutorial in quattro vignette sulla TV; sul telefono si provano i tasti) -> `sfida` -> `sfida_podio` 9000 -> `vincitore`. Perdono un cuore tutti tranne il primo.
+- `sfida.dati = {seme, lunga: 560, da: 4200}`; gli ostacoli nascono dal seme (`comune/corsa.js`), uguali per tutti. `partita.corsa = {gare:{id:[t, x, v, saltoX, urtoX, segni]}, tempi:{id: ms}, ordine}`; segni: 1 carota accesa, 2 sfinito, 4 carota usata, 8 impennato.
+- Il cavallo corre sul telefono (`Fantino`), cosi' la rete non rovina i salti: galoppo (5 clic al secondo = massimo), salto 0,62 s (perfetto = spinta, sbagliato = inciampo), fiato (cala oltre l'85% della velocita', di piu' se si clicca troppo), partenza (prima del VIA 1,1 s di ritardo, entro 0,4 s uno scatto), una carota (2 s oltre il massimo, salto piu' stretto). Una corsa buona dura 36-45 s.
+- RPC `corri(p_token, p_giro = n.seme, p_gara jsonb = [t, x, v, saltoX, urtoX, segni, arrivo|null])` ogni 350 ms, ripetibile. Il server taglia le velocita' impossibili; vale il primo arrivo. Dal primo al traguardo restano 18 s agli altri; arrivati tutti quelli in linea si chiude. Chi non arriva vale per la distanza. Nessuno si muove: annullata.
+- Telefono: visuale personale (`telefono/corsa.js`), la striscia verde segna dove staccare. TV: pista ad anello con la classifica (`tv/corsa.js`), mostrata con 950 ms di ritardo per riempire i vuoti fra i messaggi. Pausa: si riparte dal via. Prova: `tv/prova.html?scena=corsa&n=12`.
+
 ## Aggiornamento automatico
 A ogni pubblicazione si aumenta `VERSIONE` in `comune/config.js`. `comune/versione.js` la controlla ogni 45 s circa; se e' cambiata rinfresca i file nella cache del browser. I telefoni si ricaricano da soli, solo in lobby e senza domande aperte (l'avatar resta). La TV mostra "Tocca per aggiornare", solo in lobby, perche' ricaricandosi da sola perderebbe audio e schermo intero. Ogni versione si prova una volta sola per scheda.
 `aggiorna.html` (telefono) e `aggiorna.html?tv` (TV) riscaricano tutti i file saltando la cache del browser e aprono il gioco: servono a chi ha ancora una versione senza controllo automatico. Codice festa e chiave host restano ricordati dal telefono.

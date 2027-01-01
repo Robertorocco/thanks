@@ -3,6 +3,8 @@
 import { div } from './regia.js';
 import { icona } from '../telefono/icone.js';
 import { BANDIERE } from '../comune/sfide.js';
+import { disegno as cavallo } from '../comune/cavallo.js';
+import { OSTACOLI } from '../comune/pista.js';
 
 const K = '#0b0f26', T = `stroke="${K}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"`;
 // tutto in un disegno 320x250, centro 0,0
@@ -24,6 +26,12 @@ const nota = (x, s, i) => `<g class="t-nota" style="--i:${i}"><circle cx="${x}" 
 
 // [disegno, parole]; `fine` = chi esce e chi vince
 const TUTORIAL = {
+  corsa: { nome: 'Al galoppo!', fine: 'Chi clicca prima del VIA parte in ritardo. Vince il primo!', passi: [
+    [tel(tasto(0, 0, 104, 130, '#ef3e4a', ico('ferro', 0, 0, 78), 't-premi')) + mano(18, 14, 't-tocca') + scritta('x5', 112, -50, 74, '#ffc83d', 't-pulsa'), 'Galoppa: 5 clic al secondo'],
+    [`<rect x="-120" y="92" width="74" height="22" rx="9" fill="#3ecf8e" ${T}/><svg x="-36" y="18" width="92" height="100" viewBox="0 0 100 110">${OSTACOLI[0].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><svg x="-142" y="-122" width="280" height="200" viewBox="0 0 350 250">${cavallo(9)}</svg>`, 'Salta dalla striscia verde'],
+    [`<rect x="-130" y="-20" width="260" height="56" rx="26" fill="${K}"/><rect class="t-svuota" x="-118" y="-8" width="236" height="32" rx="14" fill="#3ecf8e"/>` + scritta('FIATO', 0, -52, 62), 'Troppi clic e resti senza fiato'],
+    [ico('carota', 0, -10, 190, 't-pulsa'), 'Una carota: 2 secondi di scatto'],
+  ] },
   cuori: { nome: 'Cuori e shot', fine: 'Si parte con tre cuori', passi: [
     [ico('cuore', -98, 0, 100) + ico('cuore', 0, 0, 100) + ico('cuorevuoto', 98, 0, 100) + ico('cuore', 98, 0, 100, 't-perso'), 'Perdi un gioco: perdi un cuore'],
     [[-98, 0, 98].map(x => ico('cuorevuoto', x, -70, 74)).join('') + ico('shot', 0, 52, 150, 't-pulsa'), 'Tre cuori persi: uno shot!'],
@@ -71,13 +79,14 @@ export function tutorial(r, c, gioco, da, a) {
   const G = TUTORIAL[gioco]; if (!G || a - da < 5000) return false;
   c.alle(da, tardi => {
     if (c.adesso() >= a) return;
-    const e = c.metti(div(`tutorial${tardi ? ' subito' : ''}`), r.strati.hud), carte = div('vignette'), passo = Math.min(2300, (a - da - 900) / 3);
+    const e = c.metti(div(`tutorial${tardi ? ' subito' : ''}`), r.strati.hud), carte = div('vignette'), quanti = G.passi.length, passo = Math.min(quanti > 3 ? 3000 : 2300, (a - da - 900) / quanti);
+    carte.classList.toggle('quattro', quanti > 3);
     e.append(div('nome', G.nome), carte, div('fine', G.fine));
     G.passi.forEach(([disegno, parole], i) => {
       const q = div('vignetta'), d = div('disegno'); d.innerHTML = `<svg viewBox="-165 -128 330 300">${BORDO}${disegno}</svg>`; q.append(div('num', String(i + 1)), d, div('parole', parole)); carte.append(q);
       c.alle(da + 250 + i * passo, tardi => { for (const x of carte.children) x.classList.remove('ora'); q.classList.add('su', 'ora'); if (!tardi) r.suoni.suona('pop'); }, { sempre: true });
     });
-    c.alle(da + 250 + 3 * passo - 500, () => e.classList.add('tutte'), { sempre: true });
+    c.alle(da + 250 + quanti * passo - 500, () => e.classList.add('tutte'), { sempre: true });
     c.alle(a - 300, () => e.classList.add('via'), { sempre: true }); c.alle(a, () => e.remove(), { sempre: true });
     if (!tardi) r.suoni.suona('transizione');
   }, { sempre: true });
