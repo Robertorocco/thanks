@@ -96,6 +96,7 @@ update capodanno.config set durate = '{
   "sfida_via": 13000, "sfida_ancora": 1500, "sfida_da": 900, "sfida_esito": 4000, "ritmo_esito": 5500,
   "quiz_voto": 12000, "quiz_topic": 2200, "quiz_da": 3500, "quiz_tempo": 15000, "quiz_esito": 6000, "quiz_podio": 10000,
   "corsa_via": 18000, "corsa_lunga": 560, "corsa_da": 4200, "corsa_max": 90000, "corsa_coda": 18000, "corsa_fine": 2600, "corsa_podio": 9000,
+  "disegno_tema": 20000, "disegno_tempo": 90000, "disegno_coda": 3500, "disegno_voto": 35000, "disegno_esito": 15000, "disegno_nulla": 4000,
   "offline": 10000, "attivo": 15000, "battito": 2000}'::jsonb || durate;
 
 -- Il quiz: le domande stanno solo qui, non nel sito (chi gioca non deve poterle leggere). usata = quante volte e' uscita.
@@ -107,6 +108,89 @@ create table if not exists capodanno.quiz (
   unique (topic, domanda)
 );
 alter table capodanno.quiz enable row level security;
+
+-- Il capolavoro: 200 idee da disegnare e i disegni della partita in corso (si buttano quando ne comincia un'altra).
+-- numero = posto nella galleria, dato all'inizio del voto: prima nessuno li puo' vedere.
+create table if not exists capodanno.idee (
+  id int generated always as identity primary key,
+  gruppo text not null, testo text not null unique, usata int not null default 0
+);
+create table if not exists capodanno.disegni (
+  giro int not null, id uuid not null references capodanno.avatar (id) on delete cascade,
+  numero int, immagine text not null,
+  primary key (giro, id)
+);
+alter table capodanno.idee enable row level security;
+alter table capodanno.disegni enable row level security;
+insert into capodanno.idee (gruppo, testo) values
+  ('Capodanno sbagliato', 'Babbo Natale che si è perso a Capodanno'), ('Capodanno sbagliato', 'Un fuoco d''artificio che ha paura del buio'), ('Capodanno sbagliato', 'Una lenticchia milionaria'),
+  ('Capodanno sbagliato', 'Un cotechino in giacca e cravatta'), ('Capodanno sbagliato', 'L''anno nuovo che bussa alla porta'), ('Capodanno sbagliato', 'L''anno vecchio che va in pensione'),
+  ('Capodanno sbagliato', 'Un pandoro che litiga con un panettone'), ('Capodanno sbagliato', 'Uno spumante che esplode di felicità'), ('Capodanno sbagliato', 'Un vischio che bacia tutti'),
+  ('Capodanno sbagliato', 'Un trenino di Capodanno fatto di animali'), ('Capodanno sbagliato', 'Una tombola stregata'), ('Capodanno sbagliato', 'Il brindisi più pericoloso del mondo'),
+  ('Capodanno sbagliato', 'Un orologio che arriva tardi a mezzanotte'), ('Capodanno sbagliato', 'Mutande rosse portafortuna giganti'), ('Capodanno sbagliato', 'Un botto che fa le bolle di sapone'),
+  ('Capodanno sbagliato', 'Una renna che balla la macarena'), ('Capodanno sbagliato', 'L''ultimo mandarino della festa'), ('Capodanno sbagliato', 'Un pupazzo di neve al cenone'),
+  ('Capodanno sbagliato', 'Il buon proposito che scappa'), ('Capodanno sbagliato', 'La nonna che lancia i piatti dalla finestra'), ('Napoli fantastica', 'Il Vesuvio che starnutisce'),
+  ('Napoli fantastica', 'Una pizza che fa surf'), ('Napoli fantastica', 'Pulcinella astronauta'), ('Napoli fantastica', 'Un babà con i muscoli'),
+  ('Napoli fantastica', 'Una sfogliatella con le ali'), ('Napoli fantastica', 'Il Vesuvio con l''ombrello'), ('Napoli fantastica', 'Una tazzina di caffè arrabbiata'),
+  ('Napoli fantastica', 'Un motorino con otto persone sopra'), ('Napoli fantastica', 'La sirena Partenope al karaoke'), ('Napoli fantastica', 'Un cornetto rosso supereroe'),
+  ('Napoli fantastica', 'Il Castel dell''Ovo che si schiude'), ('Napoli fantastica', 'Una mozzarella che piange'), ('Napoli fantastica', 'Un parcheggiatore nello spazio'),
+  ('Napoli fantastica', 'Una cozza con la parrucca'), ('Napoli fantastica', 'Il ragù che bolle da cento anni'), ('Napoli fantastica', 'Un panaro che scende dalla luna'),
+  ('Napoli fantastica', 'San Gennaro in monopattino'), ('Napoli fantastica', 'Un gabbiano che ruba una pizza'), ('Napoli fantastica', 'Un polpo che suona il mandolino'),
+  ('Napoli fantastica', 'Un vicolo con i panni stesi dei giganti'), ('Animali assurdi', 'Un gatto avvocato'), ('Animali assurdi', 'Un pinguino in vacanza ai Caraibi'),
+  ('Animali assurdi', 'Una giraffa in ascensore'), ('Animali assurdi', 'Un polpo parrucchiere'), ('Animali assurdi', 'Un cane che porta a spasso il padrone'),
+  ('Animali assurdi', 'Una mucca paracadutista'), ('Animali assurdi', 'Un coccodrillo dal dentista'), ('Animali assurdi', 'Un fenicottero con gli stivali'),
+  ('Animali assurdi', 'Un elefante sull''altalena'), ('Animali assurdi', 'Un riccio che abbraccia un palloncino'), ('Animali assurdi', 'Una lumaca con il razzo'),
+  ('Animali assurdi', 'Un pesce rosso in palestra'), ('Animali assurdi', 'Un piccione mafioso'), ('Animali assurdi', 'Un cammello con tre gobbe'),
+  ('Animali assurdi', 'Una gallina che guida il taxi'), ('Animali assurdi', 'Un orso che fa yoga'), ('Animali assurdi', 'Una zanzara gigante con gli occhiali'),
+  ('Animali assurdi', 'Un pipistrello che ha le vertigini'), ('Animali assurdi', 'Uno squalo vegetariano'), ('Animali assurdi', 'Un cavallo in smoking'),
+  ('Cibo vivo', 'Un hamburger innamorato'), ('Cibo vivo', 'Due patatine che litigano'), ('Cibo vivo', 'Un uovo che ha freddo'),
+  ('Cibo vivo', 'Un avocado con la pancia'), ('Cibo vivo', 'Una banana che scivola su un uomo'), ('Cibo vivo', 'Un gelato che prende il sole'),
+  ('Cibo vivo', 'Un cactus che vuole un abbraccio'), ('Cibo vivo', 'Uno spaghetto lunghissimo che si annoda'), ('Cibo vivo', 'Una fetta di torta che scappa'),
+  ('Cibo vivo', 'Un peperoncino che sputa fuoco'), ('Cibo vivo', 'Una cipolla che si commuove'), ('Cibo vivo', 'Un broccolo con la chitarra'),
+  ('Cibo vivo', 'Un toast saltatore'), ('Cibo vivo', 'Un sushi samurai'), ('Cibo vivo', 'Una melanzana in discoteca'),
+  ('Cibo vivo', 'Una carota che ha paura dei conigli'), ('Cibo vivo', 'Un formaggio pieno di inquilini'), ('Cibo vivo', 'Un popcorn che diventa ballerino'),
+  ('Cibo vivo', 'Un limone che fa le smorfie'), ('Cibo vivo', 'Una lattina che rutta'), ('Mostri gentili', 'Un mostro sotto il letto che ha sonno'),
+  ('Mostri gentili', 'Un drago raffreddato'), ('Mostri gentili', 'Un vampiro che mangia il ragù'), ('Mostri gentili', 'Un fantasma con il lenzuolo a fiori'),
+  ('Mostri gentili', 'Un ciclope dall''ottico'), ('Mostri gentili', 'Uno zombie in ritardo al lavoro'), ('Mostri gentili', 'La mummia che ha finito la carta igienica'),
+  ('Mostri gentili', 'Un lupo mannaro dal barbiere'), ('Mostri gentili', 'Il mostro di Loch Ness in vasca da bagno'), ('Mostri gentili', 'Uno yeti che vende granite'),
+  ('Mostri gentili', 'Una strega con l''aspirapolvere'), ('Mostri gentili', 'Un mostro con cento braccia che fa il caffè'), ('Mostri gentili', 'Frankenstein che si fa un selfie'),
+  ('Mostri gentili', 'Medusa dal parrucchiere'), ('Mostri gentili', 'Un diavolo sui pattini'), ('Mostri gentili', 'Un drago che arrostisce salsicce'),
+  ('Mostri gentili', 'Un gigante con la scarpa slacciata'), ('Mostri gentili', 'Uno scheletro a dieta'), ('Mostri gentili', 'Un mostro fatto di calzini spaiati'),
+  ('Mostri gentili', 'Il kraken che gioca a carte'), ('Nello spazio', 'Un alieno che chiede indicazioni'), ('Nello spazio', 'Un astronauta che annaffia la luna'),
+  ('Nello spazio', 'Un alieno in coda alla posta'), ('Nello spazio', 'Saturno che fa l''hula hoop'), ('Nello spazio', 'Una stella cadente con il paracadute'),
+  ('Nello spazio', 'Un ufo che rapisce una lavatrice'), ('Nello spazio', 'Il sole con gli occhiali da sole'), ('Nello spazio', 'Un pianeta fatto di formaggio'),
+  ('Nello spazio', 'Una mucca sulla luna'), ('Nello spazio', 'Un razzo a pedali'), ('Nello spazio', 'Un marziano che mangia gli spaghetti'),
+  ('Nello spazio', 'La luna che dorme nel pigiama'), ('Nello spazio', 'Una cometa con la coda da pavone'), ('Nello spazio', 'Un buco nero che ingoia le chiavi'),
+  ('Nello spazio', 'Un bar su Marte'), ('Nello spazio', 'Un astronauta che pesca le stelle'), ('Nello spazio', 'Un alieno che scopre il bidet'),
+  ('Nello spazio', 'Un robot innamorato di un tostapane'), ('Nello spazio', 'Una casa su un asteroide'), ('Nello spazio', 'La Terra con la febbre'),
+  ('Personaggi fuori posto', 'Babbo Natale in spiaggia'), ('Personaggi fuori posto', 'La Gioconda che fa la linguaccia'), ('Personaggi fuori posto', 'Dracula che prende il sole'),
+  ('Personaggi fuori posto', 'Un pirata in pedalò'), ('Personaggi fuori posto', 'Un cavaliere al distributore di benzina'), ('Personaggi fuori posto', 'Cleopatra al supermercato'),
+  ('Personaggi fuori posto', 'Un ninja che inciampa'), ('Personaggi fuori posto', 'Un gladiatore sull''autobus'), ('Personaggi fuori posto', 'Napoleone su un pony a dondolo'),
+  ('Personaggi fuori posto', 'Un vichingo che fa la maglia'), ('Personaggi fuori posto', 'Un re con la corona troppo grande'), ('Personaggi fuori posto', 'Cupido che sbaglia mira'),
+  ('Personaggi fuori posto', 'Superman che ha perso il mantello'), ('Personaggi fuori posto', 'Un cowboy su una mucca'), ('Personaggi fuori posto', 'Un mago che tira fuori un nonno dal cilindro'),
+  ('Personaggi fuori posto', 'Una principessa camionista'), ('Personaggi fuori posto', 'Un pagliaccio triste al compleanno'), ('Personaggi fuori posto', 'Un faraone in motorino'),
+  ('Personaggi fuori posto', 'La Befana sul drone'), ('Personaggi fuori posto', 'Un supereroe di nome Capitan Pantofola'), ('Fiabe al contrario', 'Biancaneve e i sette giganti'),
+  ('Fiabe al contrario', 'Cappuccetto Rosso che mangia il lupo'), ('Fiabe al contrario', 'Il principe che bacia un cactus'), ('Fiabe al contrario', 'Pinocchio con le orecchie lunghissime'),
+  ('Fiabe al contrario', 'Cenerentola in ciabatte'), ('Fiabe al contrario', 'Il gatto con gli sci'), ('Fiabe al contrario', 'I tre porcellini muratori'),
+  ('Fiabe al contrario', 'La Bella Addormentata che russa'), ('Fiabe al contrario', 'Aladino sul tappeto da bagno'), ('Fiabe al contrario', 'Una sirena che non sa nuotare'),
+  ('Fiabe al contrario', 'Il lupo che soffia sulla torta'), ('Fiabe al contrario', 'Un genio chiuso in una bottiglia di birra'), ('Fiabe al contrario', 'Raperonzolo calva'),
+  ('Fiabe al contrario', 'Il brutto anatroccolo culturista'), ('Fiabe al contrario', 'Un unicorno con due corni'), ('Fiabe al contrario', 'Una zucca che diventa macchina sportiva'),
+  ('Fiabe al contrario', 'L''orco che fa il bucato'), ('Fiabe al contrario', 'Una fata con la bacchetta rotta'), ('Fiabe al contrario', 'Il Grillo Parlante che urla'),
+  ('Fiabe al contrario', 'Una rana con la corona sul water'), ('Invenzioni inutili', 'Un ombrello per i piedi'), ('Invenzioni inutili', 'Una macchina che fa il solletico'),
+  ('Invenzioni inutili', 'Occhiali per vedere la pizza ovunque'), ('Invenzioni inutili', 'Una bicicletta con le ruote quadrate'), ('Invenzioni inutili', 'Un cappello che cucina'),
+  ('Invenzioni inutili', 'Un letto con il motore'), ('Invenzioni inutili', 'Scarpe per camminare sul soffitto'), ('Invenzioni inutili', 'Un telefono a forma di pesce'),
+  ('Invenzioni inutili', 'Una doccia portatile'), ('Invenzioni inutili', 'Un frigorifero con le gambe'), ('Invenzioni inutili', 'Una forchetta lunga tre metri'),
+  ('Invenzioni inutili', 'Un robot che si lamenta'), ('Invenzioni inutili', 'Un water volante'), ('Invenzioni inutili', 'Una sedia che scappa quando ti siedi'),
+  ('Invenzioni inutili', 'Un telecomando per spegnere le persone'), ('Invenzioni inutili', 'Una maglietta per due persone'), ('Invenzioni inutili', 'Un ventilatore per la zuppa'),
+  ('Invenzioni inutili', 'Un divano sottomarino'), ('Invenzioni inutili', 'Una sveglia che tira schiaffi'), ('Invenzioni inutili', 'Una lavatrice che restituisce i calzini'),
+  ('Sport e mestieri impossibili', 'Un tuffo in un piatto di pasta'), ('Sport e mestieri impossibili', 'Una gara di lumache'), ('Sport e mestieri impossibili', 'Un portiere con dieci mani'),
+  ('Sport e mestieri impossibili', 'Un pugile contro un cuscino'), ('Sport e mestieri impossibili', 'Un pompiere che spegne una candelina'), ('Sport e mestieri impossibili', 'Un surfista sul water'),
+  ('Sport e mestieri impossibili', 'Un arbitro inseguito da un toro'), ('Sport e mestieri impossibili', 'Una ballerina con gli scarponi da sci'), ('Sport e mestieri impossibili', 'Un domatore di gattini'),
+  ('Sport e mestieri impossibili', 'Un tennista con la padella'), ('Sport e mestieri impossibili', 'Un calciatore che segna di naso'), ('Sport e mestieri impossibili', 'Un postino su uno struzzo'),
+  ('Sport e mestieri impossibili', 'Un chirurgo che opera un orsacchiotto'), ('Sport e mestieri impossibili', 'Una partita a scacchi tra galline'), ('Sport e mestieri impossibili', 'Un sub nella vasca dei pesci rossi'),
+  ('Sport e mestieri impossibili', 'Un sollevatore di nonne'), ('Sport e mestieri impossibili', 'Un equilibrista sopra i coccodrilli'), ('Sport e mestieri impossibili', 'Un detective che cerca i suoi occhiali'),
+  ('Sport e mestieri impossibili', 'Un meccanico che ripara una nuvola'), ('Sport e mestieri impossibili', 'Una gara di corsa tra alberi')
+  on conflict (testo) do nothing;
 
 alter table capodanno.config enable row level security;
 alter table capodanno.avatar enable row level security;
@@ -492,8 +576,8 @@ begin
   if v_vivi = 1 then return capodanno.vince(s, s.partita #>> '{cerchio,0}', p_inizio); end if;
   s.partita := s.partita || jsonb_build_object('sfida', jsonb_build_object('giro', v_giro, 'dati', null, 'esito', null, 'ritmo', v_ritmo),
     '_', (s.partita -> '_') || jsonb_build_object('segreto', null));
-  if s.partita ->> 'gioco' = 'quiz' and v_giro > 1 then return capodanno.sfida_parte(s, p_inizio); end if;
-  return capodanno.fase(s, 'sfida_via', p_inizio, capodanno.dur(case when s.partita ->> 'gioco' = 'corsa' then 'corsa_via' when v_giro = 1 then 'sfida_via' else 'sfida_ancora' end));
+  if s.partita ->> 'gioco' in ('quiz', 'disegno') and v_giro > 1 then return capodanno.sfida_parte(s, p_inizio); end if;
+  return capodanno.fase(s, 'sfida_via', p_inizio, capodanno.dur(case when s.partita ->> 'gioco' in ('corsa', 'disegno') then 'corsa_via' when v_giro = 1 then 'sfida_via' else 'sfida_ancora' end));
 end $$;
 
 create or replace function capodanno.sfida_parte(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
@@ -502,6 +586,7 @@ declare v_gioco text := s.partita ->> 'gioco'; v_giro int := (s.partita #>> '{sf
   d jsonb := '{}'; x jsonb := '{}'; g int; h int; k int; v_t numeric; v_max bigint; v_tempo numeric;
 begin
   if v_gioco = 'quiz' then return capodanno.quiz_domanda(s, p_inizio); end if;
+  if v_gioco = 'disegno' then return capodanno.disegno_tema(s, p_inizio); end if;
   if v_gioco = 'corsa' then
     s.partita := jsonb_set(jsonb_set(s.partita, '{sfida,dati}', jsonb_build_object('seme', floor(random() * 1000000000)::int, 'lunga', capodanno.dur('corsa_lunga'), 'da', capodanno.dur('corsa_da'))),
       '{_}', (s.partita -> '_') || '{"segreto":{},"gare":{},"mostrato":0}'::jsonb) || '{"corsa":{"gare":{},"tempi":{},"ordine":null}}'::jsonb;
@@ -559,6 +644,7 @@ begin
   if n < 2 then return capodanno.sfida_via(s, p_inizio); end if;
   if v_gioco = 'quiz' then return capodanno.quiz_esito(s, p_inizio); end if;
   if v_gioco = 'corsa' then return capodanno.corsa_podio(s, p_inizio); end if;
+  if v_gioco = 'disegno' then return capodanno.disegno_voto(s, p_inizio); end if;
   select not exists (select 1 from unnest(c) q where v_scelte ? q) into v_vuota;
   if v_gioco = 'ritmo' then
     -- media pesata: il giro 5 conta cinque volte il primo; un giro saltato vale zero
@@ -607,6 +693,7 @@ begin
     end if;
   end if;
   if s.partita ->> 'gioco' = 'quiz' and (s.partita #>> '{sfida,giro}')::int >= 6 then return capodanno.quiz_podio(s, p_inizio); end if;
+  if s.partita ->> 'gioco' = 'disegno' and (s.partita #>> '{sfida,giro}')::int >= 2 then return capodanno.disegno_podio(s, p_inizio); end if;
   return capodanno.sfida_via(s, p_inizio);
 end $$;
 
@@ -717,6 +804,88 @@ begin
   return capodanno.fase(s, 'sfida_podio', p_inizio, capodanno.dur('corsa_podio'));
 end $$;
 
+-- ---------------------------------------------------------------- il capolavoro: due giri di sfida_tema -> sfida -> sfida_voto -> sfida_esito, poi sfida_podio
+-- sfida_tema: uno a caso decide cosa si disegna (se non scrive niente vale la prima idea) -> sfida: tutti disegnano -> sfida_voto: galleria senza nomi, scelte = {id:{v: numero}}.
+-- partita.disegno = {sceglie, scelti:[chi ha gia' scelto], tema, quanti, punti:{id}, meglio:{id: voti nel giro migliore}, ordine:[id]}; `_`.idee = [{g, t}], `_`.mostra = [id secondo il numero].
+
+create or replace function capodanno.disegno_tema(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_chi text; v_idee jsonb;
+begin
+  select c into v_chi from unnest(capodanno.lista(s.partita -> 'cerchio')) c join capodanno.giocatore g on g.id = c::uuid
+    order by g.online desc, s.partita #> '{disegno,scelti}' ? c, random() limit 1;
+  with q as (select id from capodanno.idee order by usata, random() limit 3),
+    u as (update capodanno.idee i set usata = usata + 1 from q where i.id = q.id returning i.gruppo, i.testo)
+    select jsonb_agg(jsonb_build_object('g', gruppo, 't', testo)) into v_idee from u;
+  s.partita := jsonb_set(s.partita, '{disegno}', (s.partita -> 'disegno') || jsonb_build_object('sceglie', v_chi, 'scelti', (s.partita #> '{disegno,scelti}') || to_jsonb(v_chi), 'tema', null, 'quanti', 0));
+  s.partita := jsonb_set(s.partita, '{_}', (s.partita -> '_') || jsonb_build_object('idee', coalesce(v_idee, '[{"g":"","t":"Quello che ti pare"}]'), 'mostra', '[]'::jsonb));
+  s := capodanno.fase(s, 'sfida_tema', p_inizio, capodanno.dur('disegno_tema'));
+  s.scadenza := s.fase_fine + capodanno.dur('tolleranza');
+  return s;
+end $$;
+
+-- Si disegna. I telefoni mandano il disegno ogni tanto e alla fine: `disegno_coda` e' il tempo per l'ultimo invio.
+create or replace function capodanno.disegno_parte(s capodanno.tavolo, p_tema text, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_tema text := coalesce(p_tema, s.partita #>> '{_,idee,0,t}');
+begin
+  s.partita := jsonb_set(jsonb_set(s.partita, '{disegno,tema}', to_jsonb(v_tema)), '{sfida,dati}', jsonb_build_object('tema', v_tema));
+  s := capodanno.fase(s, 'sfida', p_inizio, capodanno.dur('disegno_tempo'));
+  s.scadenza := s.fase_fine + capodanno.dur('disegno_coda');
+  return s;
+end $$;
+
+-- Tempo scaduto (o hanno finito tutti): i disegni consegnati si mescolano e si appendono.
+create or replace function capodanno.disegno_voto(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_giro int := (s.partita #>> '{sfida,giro}')::int; v_mostra jsonb;
+begin
+  with q as (select id, row_number() over (order by random()) - 1 as k from capodanno.disegni where giro = v_giro and s.partita -> 'cerchio' ? id::text),
+    u as (update capodanno.disegni d set numero = q.k from q where d.giro = v_giro and d.id = q.id returning d.id, d.numero)
+    select jsonb_agg(id order by numero) into v_mostra from u;
+  if v_mostra is null then return capodanno.in_lobby(s, p_inizio); end if;  -- non ha disegnato nessuno: annullata
+  s.partita := jsonb_set(jsonb_set(s.partita, '{_,mostra}', v_mostra), '{disegno,quanti}', to_jsonb(jsonb_array_length(v_mostra)));
+  s := capodanno.fase(s, 'sfida_voto', p_inizio, capodanno.dur('disegno_voto'));
+  s.scadenza := s.fase_fine + capodanno.dur('tolleranza');
+  return s;
+end $$;
+
+-- Si contano i voti. vince = il piu' votato; deriso = il meno votato, prima chi non ha consegnato; a pari voti decide il caso. Se sono tutti pari non si deride nessuno.
+create or replace function capodanno.disegno_esito(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_mostra text[]; v_voti jsonb; v_punti jsonb; v_meglio jsonb; v_vince text; v_deriso text;
+begin
+  s.partita := capodanno.togli(s.partita, capodanno.lista(s.partita #> '{_,fuori}'));
+  s.partita := jsonb_set(s.partita, '{_,fuori}', '[]');
+  if jsonb_array_length(s.partita -> 'cerchio') < 2 then return capodanno.sfida_via(s, p_inizio); end if;
+  v_mostra := capodanno.lista(s.partita #> '{_,mostra}');
+  select jsonb_object_agg(q.id, q.n), jsonb_object_agg(q.id, coalesce((s.partita #>> array['disegno', 'punti', q.id])::int, 0) + q.n), jsonb_object_agg(q.id, greatest(coalesce((s.partita #>> array['disegno', 'meglio', q.id])::int, 0), q.n)),
+      (array_agg(q.id order by q.n desc, q.c desc, random()) filter (where q.n > 0))[1]
+    into v_voti, v_punti, v_meglio, v_vince
+    from (select c as id, c = any (v_mostra) as c, (select count(*) from jsonb_each(s.scelte) e where v_mostra[(e.value ->> 'v')::int + 1] = c)::int as n from unnest(capodanno.lista(s.partita -> 'cerchio')) c) q;
+  if v_vince is not null then
+    select c into v_deriso from unnest(capodanno.lista(s.partita -> 'cerchio')) c where c <> v_vince and ((v_voti ->> c)::int < (v_voti ->> v_vince)::int or not c = any (v_mostra))
+      order by c = any (v_mostra), (v_voti ->> c)::int, random() limit 1;
+  end if;
+  s.partita := jsonb_set(s.partita, '{disegno}', (s.partita -> 'disegno') || jsonb_build_object('punti', v_punti, 'meglio', v_meglio));
+  s.partita := jsonb_set(s.partita, '{sfida,esito}', jsonb_build_object('fuori', '[]'::jsonb, 'prima', s.partita -> 'cerchio', 'mostra', to_jsonb(v_mostra), 'voti', v_voti, 'vince', v_vince, 'deriso', v_deriso));
+  return capodanno.fase(s, 'sfida_esito', p_inizio, capodanno.dur(case when v_vince is null then 'disegno_nulla' else 'disegno_esito' end));
+end $$;
+
+-- Dopo due giri vince la somma dei voti; a pari somma il giro migliore, poi il caso.
+create or replace function capodanno.disegno_podio(s capodanno.tavolo, p_inizio bigint) returns capodanno.tavolo
+language plpgsql volatile set search_path = '' as $$
+declare v_ordine jsonb; v_cima int;
+begin
+  s.partita := capodanno.togli(s.partita, capodanno.lista(s.partita #> '{_,fuori}'));
+  s.partita := jsonb_set(s.partita, '{_,fuori}', '[]');
+  select jsonb_agg(q order by (s.partita #>> array['disegno', 'punti', q])::int desc nulls last, (s.partita #>> array['disegno', 'meglio', q])::int desc nulls last, random()), max((s.partita #>> array['disegno', 'punti', q])::int) into v_ordine, v_cima
+    from unnest(capodanno.lista(s.partita -> 'cerchio')) q;
+  if coalesce(v_cima, 0) = 0 then return capodanno.in_lobby(s, p_inizio); end if;  -- non ha votato nessuno: annullata
+  s.partita := jsonb_set(jsonb_set(s.partita, '{disegno,ordine}', v_ordine), '{sfida,esito}', 'null');
+  return capodanno.fase(s, 'sfida_podio', p_inizio, capodanno.dur('quiz_podio'));
+end $$;
+
 -- Applica il premio e fa partire la scena.
 create or replace function capodanno.scena(s capodanno.tavolo, p_tipo text, p_bersaglio uuid, p_inizio bigint) returns capodanno.tavolo
 language plpgsql volatile set search_path = '' as $$
@@ -778,7 +947,10 @@ begin
     when 'sfida_via' then return capodanno.sfida_parte(s, p_inizio);
     when 'sfida' then return capodanno.sfida_risolvi(s, p_inizio);
     when 'sfida_esito' then return capodanno.sfida_dopo(s, p_inizio);
-    when 'sfida_voto' then return capodanno.quiz_scegli(s, p_inizio);
+    when 'sfida_tema' then return capodanno.disegno_parte(s, null, p_inizio);
+    when 'sfida_voto' then
+      if s.partita ->> 'gioco' = 'disegno' then return capodanno.disegno_esito(s, p_inizio); end if;
+      return capodanno.quiz_scegli(s, p_inizio);
     when 'sfida_podio' then return capodanno.quiz_fine(s, p_inizio);
     when 'duello_esito' then return capodanno.vince(s, s.partita #>> '{duello,vincitore}', p_inizio);
     when 'vincitore', 'premio' then
@@ -849,7 +1021,7 @@ begin
     end if;
     return s;
   end if;
-  if s.fase in ('benvenuto', 'raduno', 'scelta', 'esito', 'sfida_via', 'sfida', 'sfida_esito', 'sfida_voto', 'sfida_podio') then
+  if s.fase in ('benvenuto', 'raduno', 'scelta', 'esito', 'sfida_via', 'sfida_tema', 'sfida', 'sfida_esito', 'sfida_voto', 'sfida_podio') then
     -- durante la scelta i vicini non devono cambiare: esce alla fine del turno
     if s.partita -> 'cerchio' ? v and not s.partita #> '{_,fuori}' ? v then
       s.partita := jsonb_set(s.partita, '{_,fuori}', (s.partita #> '{_,fuori}') || to_jsonb(v));
@@ -900,6 +1072,8 @@ begin
       || case when t.fase = 'fune' then jsonb_build_object('mio_tiro', t.partita #> array['_', 'tiri', p_io::text]) else '{}' end
       || case when t.fase = 'sfida' and p_io is null then jsonb_build_object('scelte', t.scelte, 'segreto', t.partita #> '{_,segreto}') else '{}' end
       || case when t.fase = 'sfida_voto' and p_io is null then jsonb_build_object('scelte', t.scelte) else '{}' end
+      || case when t.fase = 'sfida_tema' and t.partita #>> '{disegno,sceglie}' = p_io::text then jsonb_build_object('idee', t.partita #> '{_,idee}') else '{}' end
+      || case when t.fase = 'sfida_voto' and t.partita ->> 'gioco' = 'disegno' then jsonb_build_object('mio_numero', (select x.o - 1 from jsonb_array_elements_text(t.partita #> '{_,mostra}') with ordinality x(v, o) where x.v = p_io::text)) else '{}' end
       || case when t.fase = 'duello_attesa' and p_io is null then jsonb_build_object('duello',
            (t.partita -> 'duello') || jsonb_build_object('segnale_at', t.partita #> '{_,segnale}')) else '{}' end)
   end into strict r from capodanno.tavolo t where t.id = 1;
@@ -1187,7 +1361,8 @@ begin
   end if;
   if s.fase = 'sfida_voto' then null;  -- al voto partecipa tutta la lobby, anche chi guarda
   elsif not s.partita -> 'cerchio' ? v or s.partita #> '{_,fuori}' ? v then return capodanno.errore('fase', 'Non sei in gioco'); end if;
-  v_max := case when s.fase in ('sfida_esito', 'sfida_voto') then 1 when v_gioco = 'quiz' then 4 when v_gioco = 'bandiere' then (s.partita #>> '{sfida,dati,colori}')::int - 1 when v_gioco = 'frecce' then 3 when v_gioco = 'ritmo' then 10000 else 1 end;
+  if s.fase = 'sfida_voto' and v_gioco = 'disegno' and v_valore is not null and s.partita #>> array['_', 'mostra', v_valore::text] = v then return capodanno.errore('dati', 'Il tuo non vale!'); end if;
+  v_max := case when s.fase = 'sfida_voto' and v_gioco = 'disegno' then (s.partita #>> '{disegno,quanti}')::int - 1 when s.fase in ('sfida_esito', 'sfida_voto') then 1 when v_gioco = 'quiz' then 4 when v_gioco = 'bandiere' then (s.partita #>> '{sfida,dati,colori}')::int - 1 when v_gioco = 'frecce' then 3 when v_gioco = 'ritmo' then 10000 else 1 end;
   if v_valore is null or v_valore not between 0 and v_max then return capodanno.errore('dati', 'Mossa non valida'); end if;
   if v_gioco <> 'ritmo' then  -- il momento lo dice il telefono, ma al massimo un secondo e mezzo prima dell'arrivo
     v_ora := v_adesso - s.fase_inizio;
@@ -1247,6 +1422,53 @@ begin
   end if;
   return jsonb_build_object('ok', true);
 exception when others then return capodanno.guasto('corri', sqlerrm);
+end $$;
+
+-- Il capolavoro: p_cosa 'tema' (chi sceglie, p_dato = testo; vuoto = l'idea proposta), 'disegno' (p_dato = immagine, si puo' rimandare), 'finito', 'riapri'.
+create or replace function public.disegna(p_token text default null, p_giro text default null, p_cosa text default null, p_dato text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare s capodanno.tavolo; v_io uuid; v text; v_adesso bigint; v_tema text;
+begin
+  if p_cosa is null or p_cosa not in ('tema', 'disegno', 'finito', 'riapri') then return capodanno.errore('dati', 'Comando sconosciuto'); end if;
+  if p_cosa = 'disegno' and not coalesce(length(p_dato) <= 700000 and substr(p_dato, 1, 40) ~ '^data:image/(png|jpeg);base64,' and substr(p_dato, position(',' in p_dato) + 1) ~ '^[A-Za-z0-9+/]+={0,2}$', false) then
+    return capodanno.errore('dati', 'Disegno non valido');
+  end if;
+  s := capodanno.apri();
+  v_io := capodanno.chi(p_token);
+  if v_io is null then return capodanno.errore('token', 'Scegli di nuovo il tuo avatar'); end if;
+  v := v_io::text;
+  v_adesso := capodanno.adesso();
+  s := capodanno.vivi(s, v_io, v_adesso);
+  if s.partita ->> 'gioco' is distinct from 'disegno' or s.fase <> (case when p_cosa = 'tema' then 'sfida_tema' else 'sfida' end) or (s.pausa and p_cosa <> 'disegno')
+     or p_giro is distinct from (s.partita ->> 'n') || '.' || (s.partita #>> '{sfida,giro}') then
+    return capodanno.errore('fase', case when s.pausa then 'Il gioco è in pausa' else 'Troppo tardi!' end);
+  end if;
+  if not s.partita -> 'cerchio' ? v or s.partita #> '{_,fuori}' ? v then return capodanno.errore('fase', 'Non sei in gioco'); end if;
+  if p_cosa = 'tema' then
+    if s.partita #>> '{disegno,sceglie}' is distinct from v then return capodanno.errore('fase', 'Non tocca a te'); end if;
+    v_tema := btrim(regexp_replace(regexp_replace(normalize(left(p_dato, 200), NFC), '[\s\u00A0\u2000-\u200A\u2028\u2029\u202F\u3000]+', ' ', 'g'), '[\u0001-\u001F\u007F-\u009F\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]', '', 'g'));
+    s := capodanno.salva(capodanno.avanza(capodanno.disegno_parte(s, nullif(btrim(left(v_tema, 60)), ''), v_adesso), v_adesso));
+  elsif p_cosa = 'disegno' then
+    insert into capodanno.disegni (giro, id, immagine) values ((s.partita #>> '{sfida,giro}')::int, v_io, p_dato) on conflict (giro, id) do update set immagine = excluded.immagine;
+  else
+    s.scelte := case when p_cosa = 'finito' then s.scelte || jsonb_build_object(v, '{"v":1}'::jsonb) else s.scelte - v end;
+    s := capodanno.salva(capodanno.avanza(capodanno.ricalcola(s, v_adesso), v_adesso));
+  end if;
+  return jsonb_build_object('ok', true);
+exception when others then return capodanno.guasto('disegna', sqlerrm);
+end $$;
+
+-- Un disegno della galleria, dal voto in poi. Chi l'ha fatto si scopre solo nell'esito.
+create or replace function public.disegno(p_festa text default null, p_giro text default null, p_numero text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare v text;
+begin
+  if not capodanno.festa_ok(p_festa) then return capodanno.errore('festa', 'Il codice della festa non è giusto'); end if;
+  select d.immagine into v from capodanno.disegni d, capodanno.tavolo t
+    where t.partita ->> 'n' = split_part(p_giro, '.', 1) and d.giro = capodanno.in_intero(split_part(p_giro, '.', 2)) and d.numero = capodanno.in_intero(p_numero);
+  if v is null then return capodanno.errore('dati', 'Disegno non trovato'); end if;
+  return jsonb_build_object('ok', true, 'immagine', v);
+exception when others then return capodanno.guasto('disegno', sqlerrm);
 end $$;
 
 create or replace function public.premio(p_token text default null, p_tipo text default null, p_bersaglio text default null)
@@ -1352,7 +1574,7 @@ begin
     when 'avvia' then
       if s.fase <> 'lobby' then return capodanno.errore('fase', 'C''è già una partita in corso'); end if;
       v_gioco := coalesce(d ->> 'gioco', '007');
-      if v_gioco not in ('007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo', 'quiz', 'corsa') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
+      if v_gioco not in ('007', 'fune', 'bandiere', 'frecce', 'mestolo', 'ritmo', 'quiz', 'corsa', 'disegno') then return capodanno.errore('dati', 'Gioco sconosciuto'); end if;
       if coalesce(d ->> 'forza', '') <> 'true' and exists (select 1 from capodanno.giocatore where dentro and online and cuori = 0) then
         return capodanno.errore('shot', 'Qualcuno deve ancora bere lo shot');
       end if;
@@ -1360,6 +1582,7 @@ begin
       select array_agg(g.id::text order by random()) into v_ids from capodanno.giocatore g
         where g.dentro and g.cuori > 0 and g.token is not null and g.online;
       if coalesce(cardinality(v_ids), 0) < 2 then return capodanno.errore('pochi', 'Servono almeno due giocatori collegati'); end if;
+      if v_gioco = 'disegno' and cardinality(v_ids) < 3 then return capodanno.errore('pochi', 'Per disegnare servono almeno tre giocatori'); end if;
       if v_gioco = 'quiz' and (select count(*) from (select 1 from capodanno.quiz group by topic having count(*) >= 3) q) < 2 then return capodanno.errore('dati', 'Mancano le domande del quiz'); end if;
       s.n := s.n + 1;
       s.partita := jsonb_build_object('n', s.n, 'gioco', v_gioco, 'turno', 0, 'scudi_rotti', false, 'cerchio', to_jsonb(v_ids),
@@ -1375,6 +1598,10 @@ begin
       elsif v_gioco <> '007' then
         s.partita := s.partita || jsonb_build_object('sfida', null, '_', (s.partita -> '_') || '{"vuote":0,"segreto":null}'::jsonb);
         if v_gioco = 'quiz' then s.partita := s.partita || '{"quiz":{"topics":[],"topic":null,"votato":null,"fatti":[],"punti":{},"giuste":{},"ordine":null}}'::jsonb; end if;
+        if v_gioco = 'disegno' then
+          s.partita := s.partita || '{"disegno":{"sceglie":null,"scelti":[],"tema":null,"quanti":0,"punti":{},"meglio":{},"ordine":null}}'::jsonb;
+          delete from capodanno.disegni where true;
+        end if;
       end if;
       -- al primo gioco della serata si spiegano cuori e shot
       update capodanno.config set regole_dette = true where id = 1 and not regole_dette;
@@ -1392,7 +1619,7 @@ begin
           s := capodanno.duello(s, v_adesso, (s.partita #>> '{duello,giro}')::int);
         elsif s.fase = 'fune' then  -- la musica non si riprende a meta': la manche ricomincia da capo
           s := capodanno.fune_via(s, v_adesso, (s.partita #>> '{fune,manche}')::int);
-        elsif s.fase = 'sfida' then  -- il giro ricomincia, con una domanda nuova
+        elsif s.fase = 'sfida' and s.partita ->> 'gioco' <> 'disegno' then  -- il giro ricomincia, con una domanda nuova
           s := capodanno.sfida_parte(s, v_adesso);
         else
           s.fase_inizio := s.fase_inizio + v_adesso - s.pausa_da;
@@ -1407,7 +1634,7 @@ begin
       s := capodanno.passo(s, v_adesso);
 
     when 'elimina' then
-      if s.fase not in ('benvenuto', 'raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida', 'sfida_esito', 'sfida_voto', 'sfida_podio') then
+      if s.fase not in ('benvenuto', 'raduno', 'scelta', 'esito', 'duello_passi', 'duello_attesa', 'squadre', 'fune_via', 'fune', 'fune_esito', 'sfida_via', 'sfida_tema', 'sfida', 'sfida_esito', 'sfida_voto', 'sfida_podio') then
         return capodanno.errore('fase', 'Adesso non si può eliminare nessuno');
       end if;
       if not s.partita -> 'cerchio' ? v_id::text then return capodanno.errore('bersaglio', 'Non è in gioco'); end if;
@@ -1471,7 +1698,7 @@ do $$
 declare f text;
 begin
   foreach f in array array['stato(text,text,text)', 'crea_avatar(text,text,text,text,text,text,text,text)', 'lista_avatar(text)',
-    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)', 'tira(text,text,text,text,text)', 'sfida(text,text,text,text)', 'corri(text,text,jsonb)',
+    'foto(text,text)', 'entra(text,text,text)', 'esci(text)', 'scegli(text,text,text,text)', 'spara_duello(text,text)', 'tira(text,text,text,text,text)', 'sfida(text,text,text,text)', 'corri(text,text,jsonb)', 'disegna(text,text,text,text)', 'disegno(text,text,text)',
     'premio(text,text,text)', 'bevuto(text)', 'host(text,text,jsonb)'] loop
     execute 'revoke all on function public.' || f || ' from public';
     execute 'grant execute on function public.' || f || ' to anon, authenticated';

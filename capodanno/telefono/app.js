@@ -9,6 +9,7 @@ import { vistaFune } from './fune.js';
 import { vistaSfida } from './sfide.js';
 import { vistaQuiz } from './quiz.js';
 import { vistaCorsa } from './corsa.js';
+import { vistaDisegno } from './disegno.js';
 import { creaHost } from './host.js';
 
 const radice = document.getElementById('app'), sopra = document.getElementById('sopra');
@@ -135,7 +136,7 @@ addEventListener('storage', e => {
 // ---------------------------------------------------------------- quale schermata
 const VISTE = {
   senza: S.vistaSenza, carico: S.vistaCarico, scegli: S.vistaScegli, lobby: S.vistaLobby, shot: S.vistaShot, gioco: S.vistaGioco,
-  spettatore: S.vistaSpettatore, duello: S.vistaDuello, tifo: S.vistaTifo, finale: S.vistaFinale, premio: S.vistaPremio, fune: vistaFune, sfida: vistaSfida, quiz: vistaQuiz, corsa: vistaCorsa, riserva: S.vistaRiserva,
+  spettatore: S.vistaSpettatore, duello: S.vistaDuello, tifo: S.vistaTifo, finale: S.vistaFinale, premio: S.vistaPremio, fune: vistaFune, sfida: vistaSfida, quiz: vistaQuiz, corsa: vistaCorsa, disegno: vistaDisegno, riserva: S.vistaRiserva,
 };
 function quale() {
   if (!CODICE_FESTA || app.festaErrata) return 'senza';
@@ -150,6 +151,7 @@ function quale() {
   if (v.fase.startsWith('duello')) return [p.duello?.a, p.duello?.b].includes(v.io) ? 'duello' : io.deve_bere && !io.in_gioco ? 'shot' : 'tifo';
   const cerchio = v.fase === 'esito' ? p.esito?.cerchio_prima : v.fase === 'sfida_esito' ? p.sfida?.esito?.prima : p.cerchio;
   if (p.gioco === 'quiz' && v.fase.startsWith('sfida') && (cerchio?.includes(v.io) || (v.fase === 'sfida_voto' && !io.deve_bere))) return 'quiz';     // al voto anche chi guarda
+  if (p.gioco === 'disegno' && v.fase.startsWith('sfida') && (cerchio?.includes(v.io) || (v.fase === 'sfida_voto' && !io.deve_bere))) return 'disegno';
   if (p.gioco === 'corsa' && v.fase.startsWith('sfida') && cerchio?.includes(v.io)) return 'corsa';
   if (cerchio?.includes(v.io)) return p.gioco === 'fune' ? 'fune' : v.fase.startsWith('sfida') ? 'sfida' : 'gioco';
   return io.deve_bere && !io.in_gioco ? 'shot' : 'spettatore';

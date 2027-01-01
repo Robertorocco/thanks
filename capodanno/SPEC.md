@@ -186,6 +186,15 @@ Non toccare i file altrui: se serve una modifica, segnalarla nel rapporto finale
 - RPC `corri(p_token, p_giro = n.seme, p_gara jsonb = [t, x, v, saltoX, urtoX, segni, arrivo|null])` ogni 350 ms, ripetibile. Il server taglia le velocita' impossibili; vale il primo arrivo. Dal primo al traguardo restano 18 s agli altri; arrivati tutti quelli in linea si chiude. Chi non arriva vale per la distanza. Nessuno si muove: annullata.
 - Telefono: visuale personale (`telefono/corsa.js`), la striscia verde segna dove staccare. TV: pista ad anello con la classifica (`tv/corsa.js`), mostrata con 950 ms di ritardo per riempire i vuoti fra i messaggi. Pausa: si riparte dal via. Prova: `tv/prova.html?scena=corsa&n=12`.
 
+## Il capolavoro (gioco `disegno`)
+
+- Due giri di `sfida_tema` (20 s) -> `sfida` (90 s + 3,5 s per l'ultimo invio) -> `sfida_voto` (35 s) -> `sfida_esito`, poi `sfida_podio`. Servono almeno tre giocatori.
+- Uno a caso (al secondo giro un altro) decide cosa si disegna. Nella casella trova un'idea presa da `capodanno.idee` (200, dieci gruppi), ne puo' chiedere altre due o scrivere la sua; se non fa niente vale quella proposta.
+- Il foglio (`telefono/foglio.js`) e' una tela 640x640: matita, gomma, secchiello, linea, rettangolo, cerchio, triangolo, quattro spessori, annulla e rifai (20 passi), cancella tutto. Il telefono manda il PNG ogni tanto e alla fine (`disegna`), e ne tiene una copia in sessionStorage. Se hanno finito tutti si passa avanti.
+- Galleria senza nomi; vota anche chi guarda, mai il proprio disegno (`mio_numero`). Le immagini si prendono con `disegno(festa, giro, numero)` solo dal voto in poi e si cancellano quando comincia un'altra partita di disegni.
+- Esito: il piu' votato applaudito, il meno votato deriso (prima chi non ha consegnato; se sono tutti pari nessuno). Vince la somma dei due giri, a pari somma il giro migliore. Tutti gli altri perdono un cuore. Se nessuno disegna o nessuno vota la partita e' annullata.
+- Una pausa non cancella i disegni.
+
 ## Aggiornamento automatico
 A ogni pubblicazione si aumenta `VERSIONE` in `comune/config.js`. `comune/versione.js` la controlla ogni 45 s circa; se e' cambiata rinfresca i file nella cache del browser. I telefoni si ricaricano da soli, solo in lobby e senza domande aperte (l'avatar resta). La TV mostra "Tocca per aggiornare", solo in lobby, perche' ricaricandosi da sola perderebbe audio e schermo intero. Ogni versione si prova una volta sola per scheda.
 `aggiorna.html` (telefono) e `aggiorna.html?tv` (TV) riscaricano tutti i file saltando la cache del browser e aprono il gioco: servono a chi ha ancora una versione senza controllo automatico. Codice festa e chiave host restano ricordati dal telefono.

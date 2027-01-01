@@ -7,7 +7,7 @@ import { SCENE } from './scene.js';
 import { qrcode } from '../comune/qrcode.mjs';
 
 const FONDALE = { benvenuto: 'palco', squadre: 'cenone', fune_via: 'cenone', fune: 'cenone', fune_esito: 'cenone', lobby: 'salotto', raduno: 'terrazza', scelta: 'terrazza', esito: 'terrazza', duello_passi: 'west', duello_attesa: 'west', duello_esito: 'west', vincitore: 'palco', premio: 'palco', premio_scena: 'palco' };
-const CASA = { bandiere: 'palco', frecce: 'terrazza', mestolo: 'cenone', ritmo: 'palco', quiz: 'palco', corsa: 'west' };   // le sfide hanno le stesse fasi, ma ognuna il suo posto
+const CASA = { bandiere: 'palco', frecce: 'terrazza', mestolo: 'cenone', ritmo: 'palco', quiz: 'palco', corsa: 'west', disegno: 'palco' };   // le sfide hanno le stesse fasi, ma ognuna il suo posto
 const BRANO = { benvenuto: 'lobby', lobby: 'lobby', squadre: 'lobby', raduno: 'teso', scelta: 'teso', esito: 'teso', duello_passi: 'west' };
 export const div = (cls, testo) => { const d = document.createElement('div'); d.className = cls; if (testo != null) d.textContent = testo; return d; };
 export const oggetto = (nome, cls = '') => { const d = div(`ogg ${cls}`); d.innerHTML = OGGETTI[nome](); return d; };
@@ -104,7 +104,7 @@ export class Regia {
     this.copione = null; this.scena = null; this.chiave = chiave; this.palco.classList.remove('scossa');
     if (v.fase === 'lobby' || v.fase === 'raduno') this.particelle.svuota();   // niente coriandoli sul QR
     const partita = v.partita?.n ?? null; if (partita !== this._partita) { this._partita = partita; this.posti.clear(); }
-    try { const sfida = v.fase.startsWith('sfida'), g = v.partita?.gioco; this.fondale((g === 'corsa' && v.fase === 'sfida' ? 'pista' : sfida ? CASA[g] : FONDALE[v.fase]) || 'salotto'); this.suoni.musica((sfida ? (g === 'ritmo' ? null : g === 'corsa' ? { sfida_via: 'west', sfida: null, sfida_podio: 'lobby' }[v.fase] : 'teso') : BRANO[v.fase]) || null); } catch (e) { console.error(e); }
+    try { const sfida = v.fase.startsWith('sfida'), g = v.partita?.gioco; this.fondale((g === 'corsa' && v.fase === 'sfida' ? 'pista' : sfida ? CASA[g] : FONDALE[v.fase]) || 'salotto'); this.suoni.musica((sfida ? (g === 'ritmo' ? null : g === 'corsa' ? { sfida_via: 'west', sfida: null, sfida_podio: 'lobby' }[v.fase] : g === 'disegno' ? (v.fase === 'sfida_esito' ? null : 'lobby') : 'teso') : BRANO[v.fase]) || null); } catch (e) { console.error(e); }
     const fa = SCENE[v.fase]; if (!fa) return;
     const c = this.copione = new Copione(this, v);
     try { this.scena = fa(this, c, v, prima, cambi) || {}; } catch (e) { console.error(e); }

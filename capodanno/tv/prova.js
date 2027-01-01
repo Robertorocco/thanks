@@ -6,6 +6,7 @@ import { scalaPalco, tastoMusica } from './palco.js';
 import { MELODIE, tamburo } from '../comune/melodie.js';
 import { impacca } from '../comune/contapunti.js';
 import { Fantino } from '../comune/corsa.js';
+import { fingi } from '../comune/disegni.js';
 
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), pulito = q.has('pulito');
 const NOMI = ['Ciro', 'Nunzia', 'Gennaro', 'Assunta', 'Roberto', 'Titti', 'Pasquale', 'Mariarosaria', 'Enzo', 'Imma', 'Salvatore il Re', 'Lella', 'Antonio', 'Carmela', 'Peppe', 'Fortuna', 'Mimmo', 'Rosaria', 'Vincenzo', 'Giusy', 'Totò', 'Anna', 'Luca', 'Sofia'];
@@ -40,6 +41,9 @@ const Z = (g, sfida) => ({ ...P(g), gioco: 'quiz', sfida, quiz: { topics: ['Musi
 const F = (g, x = {}) => ({ n: 1, gioco: 'fune', turno: 0, scudi_rotti: false, cerchio: ids(g), stato: Object.fromEntries(g.map(y => [y.id, { vivo: true, colpi: 0, kill: 0, scelto: false }])),
   squadre: { a: ids(g).slice(0, Math.ceil(g.length / 2)), b: ids(g).slice(Math.ceil(g.length / 2)) }, fune: { manche: 2, vinte: { a: 1, b: 0 }, brano: +(q.get('brano') || 0), seme: +(q.get('seme') || 12345), pos: 0, tiri: {}, vince: null, ...x } });
 
+const DD = (g, sfida) => ({ ...P(g), gioco: 'disegno', sfida, disegno: { sceglie: g[0].id, scelti: [g[0].id], tema: 'Un coccodrillo dal dentista', quanti: g.length, punti: Object.fromEntries(g.map((x, i) => [x.id, Math.max(0, 9 - i)])), meglio: {}, ordine: ids(g) } });
+fingi(n => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><rect width="640" height="640" fill="#fff"/><g fill="none" stroke="hsl(${n * 47},80%,45%)" stroke-width="26" stroke-linecap="round"><circle cx="${260 + n * 9}" cy="240" r="${90 + n * 7 % 80}"/><path d="M${150 + n * 11 % 90},420 Q320,${430 + n * 37 % 170} 500,400 M320,340 L${300 + n * 13 % 60},560"/></g></svg>`)}`);
+
 export const PROVE = {
   squadre: n => base('squadre', 15500, G(n), F(G(n), { manche: 0, vinte: { a: 0, b: 0 }, brano: null, seme: null })),
   'fune via': n => base('fune_via', 4500, G(n), F(G(n), { manche: 1, vinte: { a: 0, b: 0 } })),
@@ -52,6 +56,12 @@ export const PROVE = {
   'quiz domanda': n => base('sfida', 20700, G(n), Z(G(n), { giro: 1, dati: ZD(5700), esito: null })),
   'quiz esito': n => { const g = G(n), delta = Object.fromEntries(ids(g).map((id, i) => [id, i % 4 === 1 ? -25 : i % 5 === 3 ? 0 : 92 - i * 4])); return base('sfida_esito', 6000, g, Z(g, { giro: 2, dati: ZD(3500), esito: { fuori: [], motivi: {}, segreto: { giusto: 2 }, scelte: {}, prima: ids(g), migliore: null, delta } })); },
   'quiz podio': n => base('sfida_podio', 10000, G(n), Z(G(n), { giro: 6, dati: ZD(3500), esito: null })),
+  disegno: n => base('sfida_via', 18000, G(n), DD(G(n), { giro: 1, dati: null, esito: null })),
+  'disegno tema': n => base('sfida_tema', 20000, G(n), DD(G(n), { giro: 1, dati: null, esito: null })),
+  'disegno gara': n => { const v = base('sfida', 90000, G(n), DD(G(n), { giro: 1, dati: {}, esito: null }), +(q.get('eta') || 0)); v.partita.scelte = Object.fromEntries(v.partita.cerchio.filter((_, i) => i % 3 === 1).map(id => [id, { v: 1 }])); return v; },
+  'disegno voto': n => { const v = base('sfida_voto', 35000, G(n), DD(G(n), { giro: 1, dati: {}, esito: null })); v.partita.scelte = Object.fromEntries(v.partita.cerchio.filter((_, i) => i % 2).map(id => [id, { v: 1 }])); return v; },
+  'disegno esito': n => { const g = G(n), I = ids(g), voti = Object.fromEntries(I.map((id, i) => [id, i === 1 ? 5 : i % 3])); return base('sfida_esito', 15000, g, DD(g, { giro: 1, dati: {}, esito: { fuori: [], prima: I, mostra: I, voti, vince: I[1], deriso: I[0] } }), +(q.get('eta') || 0)); },
+  'disegno podio': n => base('sfida_podio', 10000, G(n), DD(G(n), { giro: 2, dati: {}, esito: null })),
   lobby: n => base('lobby', 0, G(n)),
   bere: n => base('lobby', 0, G(n, i => (i % 3 === 1 || n < 3 ? { cuori: 0, deve_bere: true } : {}))),
   'bere-tutti': n => base('lobby', 0, G(n, i => (i ? { cuori: 0, deve_bere: true } : {}))),

@@ -6,6 +6,7 @@ export const SFIDE = {
   ritmo: { nome: 'A ritmo', regola: 'Ascolta, poi ripeti. Vince la media migliore', icona: 'piatto' },
   quiz: { nome: 'Il quizzone', regola: 'Rispondi in fretta, ma non sbagliare', icona: 'quiz' },
   corsa: { nome: 'Al galoppo!', regola: 'Galoppa, salta gli ostacoli e tieni d’occhio il fiato', icona: 'cavallo' },
+  disegno: { nome: 'Il capolavoro', regola: 'Disegna, poi vota il più bello', icona: 'disegno' },
 };
 // simbolo oltre al colore: si distinguono anche da lontano, o con un bicchiere in piu'. Disegni in un quadrato -20..20
 export const BANDIERE = [
