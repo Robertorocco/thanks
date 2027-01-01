@@ -8,7 +8,7 @@ import { h, testo, vibra } from './util.js';
 import { icona } from './icone.js';
 import { giocatoreIo } from './viste.js';
 
-const METRI = 32, QUI = .27;             // metri che si vedono sullo schermo, e dove sta il cavallo
+const LUNGO = 20, QUI = .23;              // quanti metri e' lungo il cavallo disegnato (piu' sono, piu' pista si vede), e dove sta sullo schermo
 const DETTI = { via: ['Che scatto!', 'bene'], presto: ['Troppo presto!', 'male'], netto: ['Perfetto!', 'oro'], salto: ['Bravo', 'bene'], urto: ['Ahia!', 'male'], sfinito: ['Senza fiato!', 'male'] };
 const LEZIONI = ['Clicca GALOPPA 5 volte al secondo', 'SALTA quando sei sulla striscia verde', 'Troppi clic finiscono il fiato', 'La carota dà uno scatto, una volta sola'];
 const ordinale = n => `${n}°`, tempo = ms => `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
@@ -21,9 +21,9 @@ export function vistaCorsa(ctx) {
   const bCarota = h('button', { class: 'cor-carota' }, icona('carota'), h('b', {}, 'Carota')), bGaloppa = h('button', { class: 'cor-galoppa' }, icona('ferro'), h('b', {}, 'Galoppa')), bSalta = h('button', { class: 'cor-salta' }, icona('salto'), h('b', {}, 'Salta'));
   const comandi = h('div', { class: 'cor-comandi' }, h('div', { class: 'cor-riga' }, fiato, bCarota), bGaloppa, bSalta);
   const el = h('section', { class: 'corsa' }, alto, scena, comandi);
-  let v = null, k = '', f = null, gara = '', prova = false, cavallo = null, chiCavallo = '', nodi = [], larga = 0, spedendo = false, prossimo = 0, chiusa = '', consegnato = false, conto = '', viva = true, finito = false;
+  let v = null, k = '', f = null, gara = '', prova = false, cavallo = null, chiCavallo = '', nodi = [], larga = 0, metro = 9, spedendo = false, prossimo = 0, chiusa = '', consegnato = false, conto = '', viva = true, finito = false;
   const S = () => v?.partita?.sfida || {}, dati = () => S().dati || {}, C = () => v?.partita?.corsa || {}, chiave = () => `${v.partita.n}.${dati().seme}`;
-  const misura = () => { larga = scena.clientWidth || innerWidth; };
+  const misura = () => { larga = scena.clientWidth || innerWidth; metro = Math.min(larga * .504, (scena.clientHeight || 400) * .62) / LUNGO; };   // come --cav nel CSS
   const tela = new ResizeObserver(misura); tela.observe(scena);
 
   const adesso = () => (oraServer() - v.fase_inizio - (prova ? 0 : dati().da)) / 1000;
@@ -83,7 +83,7 @@ export function vistaCorsa(ctx) {
       if (v.pausa) return;
       if (corre()) { f.avanza(t); if (prova) { if (f.carota && !f.corre) f.carota = false; testo(lezione, LEZIONI[Math.floor(Math.max(0, t) / 4) % LEZIONI.length]); } leggi(); if (!prova && performance.now() > prossimo && t > -1) { prossimo = performance.now() + 350; spedisci(); } }
       else if (v.fase === 'sfida_podio' && f.v > 0) f.avanza(f.t + 1 / 60);
-      const K = larga / METRI, px = f.x * K, qui = larga * QUI, alza = f.alza, imp = f.fermo > f.t && f.fermo > 0;
+      const K = metro, px = f.x * K, qui = larga * QUI, alza = f.alza, imp = f.fermo > f.t && f.fermo > 0;
       if (v.fase === 'sfida' && !prova) {
         const m = -t, c = m > 3 ? '' : m > 0 ? String(Math.ceil(m)) : t < .9 ? 'VIA!' : f.arrivo != null ? 'ARRIVATO!' : '';
         if (c !== conto) { conto = c; testo(grande, c); grande.className = `cor-grande ${c === 'VIA!' ? 'verde' : ''} ${c ? 'su' : ''}`; if (c && m > 0) vibra(15); }

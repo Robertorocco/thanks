@@ -1,7 +1,7 @@
 // La corsa dei cavalli: pista, galoppo, salti. Niente DOM: la usano telefono, TV e prove. Il cavallo lo fa correre il telefono
 // (niente ritardi di rete sui salti) e al server arrivano solo i risultati. Metri e secondi; t = 0 al via.
 export const AGGIUNTE = { fiato: true, partenza: true, carota: true };      // ognuna si spegne da sola
-export const VMAX = 16, CLIC = 5, TAU = .6, SALTO = .62, CAROTA = 2, RITARDATO = 1.1;
+export const VMAX = 16, CLIC = 5, TAU = .6, SALTO = .78, CAROTA = 2, RITARDATO = 1.1;
 const SPINTA = .9, INCIAMPO = .8, SFINITO = 2.5, PASSO = 1 / 60;
 
 const caso = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

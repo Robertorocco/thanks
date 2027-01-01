@@ -152,12 +152,12 @@ ${casa(1610, 350, 400, '#9c5836', '#6b3322', `<rect x="66" y="-372" width="200" 
 
 // ------------------------------------------------------------------ pista ad anello (misure in tv/corsa.js)
 export function pista() {
-  const anello = 'M450,907 H1470 A300,282 0 0 0 1470,343 H450 A300,282 0 0 0 450,907 Z';
-  const folla = Array.from({ length: 64 }, (_, i) => `<circle cx="${i * 31 - 8}" cy="${196 + (i * 7) % 11}" r="17" fill="${['#ef3e4a', '#ffc83d', '#2f80d8', '#3ecf8e', '#ff8a3d', '#8d5bff'][(i * 5) % 6]}" ${T4}/>`).join('');
+  const anello = 'M450,926 H1470 A310,326 0 0 0 1470,274 H450 A310,326 0 0 0 450,926 Z';
+  const folla = Array.from({ length: 64 }, (_, i) => `<circle cx="${i * 31 - 8}" cy="${118 + (i * 7) % 11}" r="17" fill="${['#ef3e4a', '#ffc83d', '#2f80d8', '#3ecf8e', '#ff8a3d', '#8d5bff'][(i * 5) % 6]}" ${T4}/>`).join('');
   return svg(`<defs><linearGradient id="r-cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f74"/><stop offset=".6" stop-color="#c8566a"/><stop offset="1" stop-color="#ffb35c"/></linearGradient></defs>
-<rect width="1920" height="230" fill="url(#r-cielo)"/>${vesuvio(560, 200, .5, '#7c3352', '#5e2446')}<rect y="178" width="1920" height="60" fill="#232c63" ${T4}/>${folla}<rect y="212" width="1920" height="30" fill="#fff4dc" ${T4}/>
-<rect y="236" width="1920" height="844" fill="#4c9a4a"/><g fill="#5bab55">${Array.from({ length: 10 }, (_, i) => `<path d="M${i * 220 - 60},236 h110 l-60,844 h-130 z"/>`).join('')}</g><path d="M0,237 H1920" ${T}/>
-<path d="${anello}" fill="#3f8a43" stroke="${K}" stroke-width="206"/><path d="${anello}" fill="none" stroke="#fff4dc" stroke-width="194"/><path d="${anello}" fill="none" stroke="${K}" stroke-width="184"/><path d="${anello}" fill="none" stroke="#c98a52" stroke-width="176"/><path d="${anello}" fill="none" stroke="#d8a468" stroke-width="92"/>
+<rect width="1920" height="152" fill="url(#r-cielo)"/>${vesuvio(560, 122, .36, '#7c3352', '#5e2446')}<rect y="100" width="1920" height="60" fill="#232c63" ${T4}/>${folla}<rect y="134" width="1920" height="30" fill="#fff4dc" ${T4}/>
+<rect y="158" width="1920" height="922" fill="#4c9a4a"/><g fill="#5bab55">${Array.from({ length: 10 }, (_, i) => `<path d="M${i * 220 - 60},158 h110 l-60,922 h-130 z"/>`).join('')}</g><path d="M0,159 H1920" ${T}/>
+<path d="${anello}" fill="#3f8a43" stroke="${K}" stroke-width="226"/><path d="${anello}" fill="none" stroke="#fff4dc" stroke-width="214"/><path d="${anello}" fill="none" stroke="${K}" stroke-width="204"/><path d="${anello}" fill="none" stroke="#c98a52" stroke-width="196"/><path d="${anello}" fill="none" stroke="#d8a468" stroke-width="104"/>
 <g fill="none" stroke="#a86f3c" stroke-width="5" stroke-linecap="round" stroke-dasharray="46 130"><path d="${anello}" transform="translate(-48,-36) scale(1.050,1.058)"/><path d="${anello}"/><path d="${anello}" transform="translate(48,36) scale(.95,.942)" stroke-dasharray="30 170"/></g>`);
 }
 

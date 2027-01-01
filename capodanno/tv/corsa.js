@@ -7,7 +7,7 @@ import { podio } from './quiz.js';
 import { creaCavallo, colore } from '../comune/cavallo.js';
 import { ostacoli, arco, VMAX } from '../comune/corsa.js';
 
-const K = '#0b0f26', CX = 960, CY = 625, DRITTO = 510, RX = 300, RY = 282, MEZZA = 84, DIETRO = 950;
+const K = '#0b0f26', CX = 960, CY = 600, DRITTO = 510, RX = 310, RY = 326, MEZZA = 94, DIETRO = 950;
 const ARCO = Math.PI * RX, GIRO = 4 * DRITTO + 2 * ARCO, VIA = 190;      // VIA = dove sta il traguardo sul rettilineo davanti
 // punto della pista: p = giri fatti (0 = traguardo), o = corsia da -1 (interna) a 1 (esterna). In senso antiorario: davanti si va a destra.
 function punto(p, o) {
@@ -48,11 +48,12 @@ export function corsaGara(r, c, v) {
   };
   segna(v);
   if (c.adesso() > da + 2000) for (const m of M.values()) { const g = m.prove.at(-1); if (g) m.x = g[1]; if (m.arrivo != null) { m.mostrato = true; prima.add(m.id); } }   // TV ricaricata a meta' corsa
+  c.alle(0, tardi => { if (!tardi) r.suoni.suona('tromba'); });
   for (const k of [3, 2, 1]) c.alle(da - k * 1000, tardi => { if (tardi) return; r.suoni.suona('tic', k === 1); cartello(c, String(k), 'cor-conta', c.adesso(), 820); });
+  c.alle(da, () => { r.suoni.foga(false); r.suoni.musica('galoppo'); }, { sempre: true });
   c.alle(da, tardi => { if (tardi) return; r.suoni.suona('segnale'); cartello(c, 'VIA!', 'cor-conta verde', c.adesso(), 1100); });
-  c.alle(0, () => r.suoni.suona('ingresso'));
 
-  let ordina = 0;
+  let ordina = 0, foga = false;
   c.ogniFrame(t => {
     const T = t - da - DIETRO;
     for (const m of M.values()) {
@@ -73,6 +74,7 @@ export function corsaGara(r, c, v) {
       const urto = g && !giunto && m.x >= g[4] && m.x < g[4] + 5; m.cav.muovi(Math.min(1.25, m.v / VMAX), h.h, h.a, !!(g && g[5] & 8 && T < 1100 && m.v < 1)); m.cav.classe('scatta', g && g[5] & 1 && !giunto); m.cav.classe('urtato', urto);
       if (giunto && !m.mostrato) { m.mostrato = true; prima.add(m.id); m.cav.umore('felice'); r.suoni.suona(prima.size === 1 ? 'vittoria' : 'moneta'); if (prima.size === 1) { const z = punto(0, 0); r.particelle.coriandoli(60); r.particelle.stelline(z.x, z.y - 60, 14); } }
     }
+    if (!foga && T > 0) { let primo = 0; for (const m of M.values()) primo = Math.max(primo, m.x); if (primo > d.lunga * .72) { foga = true; r.suoni.foga(true); } }   // ultimo tratto: la musica corre di piu'
     if (t > ordina) {
       ordina = t + 400; const o = [...M.values()].sort((a, b) => (b.mostrato - a.mostrato) || (a.mostrato ? a.arrivo - b.arrivo : b.x - a.x));
       o.forEach((m, i) => { m.riga.style.order = i; const s = String(i + 1); if (m.num.textContent !== s) m.num.textContent = s; const f = m.mostrato ? `${(m.arrivo / 1000).toFixed(1).replace('.', ',')}` : ''; if (m.tot.textContent !== f) m.tot.textContent = f; m.riga.classList.toggle('primo', i === 0 && T > 0); m.nome.classList.toggle('su', n <= 5 || (i < 3 && T > 1500)); });

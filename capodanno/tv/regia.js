@@ -104,7 +104,7 @@ export class Regia {
     this.copione = null; this.scena = null; this.chiave = chiave; this.palco.classList.remove('scossa');
     if (v.fase === 'lobby' || v.fase === 'raduno') this.particelle.svuota();   // niente coriandoli sul QR
     const partita = v.partita?.n ?? null; if (partita !== this._partita) { this._partita = partita; this.posti.clear(); }
-    try { const sfida = v.fase.startsWith('sfida'), g = v.partita?.gioco; this.fondale((g === 'corsa' && v.fase === 'sfida' ? 'pista' : sfida ? CASA[g] : FONDALE[v.fase]) || 'salotto'); this.suoni.musica((sfida ? (g === 'ritmo' ? null : g === 'corsa' ? 'west' : 'teso') : BRANO[v.fase]) || null); } catch (e) { console.error(e); }
+    try { const sfida = v.fase.startsWith('sfida'), g = v.partita?.gioco; this.fondale((g === 'corsa' && v.fase === 'sfida' ? 'pista' : sfida ? CASA[g] : FONDALE[v.fase]) || 'salotto'); this.suoni.musica((sfida ? (g === 'ritmo' ? null : g === 'corsa' ? { sfida_via: 'west', sfida: null, sfida_podio: 'lobby' }[v.fase] : 'teso') : BRANO[v.fase]) || null); } catch (e) { console.error(e); }
     const fa = SCENE[v.fase]; if (!fa) return;
     const c = this.copione = new Copione(this, v);
     try { this.scena = fa(this, c, v, prima, cambi) || {}; } catch (e) { console.error(e); }
